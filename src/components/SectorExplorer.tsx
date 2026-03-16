@@ -1,301 +1,371 @@
-import { useState, useMemo } from "react"
+import { useState } from "react"
 import {
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
-    Tooltip,
-    ResponsiveContainer,
-    Cell,
+  Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+  ResponsiveContainer, Tooltip, Legend,
 } from "recharts"
+import {
+  sectors, driverColors,
+  type Sector, type SectorRisk, type DroppedRisk, type EmergingSignal,
+} from "../data/sectorData"
 
-import { riskEvents } from "../data/riskData"
+/* ─── helpers ─── */
+const velIcon = (v: string) => v === "high" ? "⚡" : v === "medium" ? "📅" : "🐢"
+const velColor = (v: string) => v === "high" ? "#C53030" : v === "medium" ? "#B7791F" : "#276749"
 
-/* LOCAL TYPE (fixes Vite export error) */
-type RiskEvent = {
-    event_index: number
-    event_id: string
-    headline: string
-    structural_domain: string
-    internal_theme: string
-    severity_score: number
-    lat: number
-    lon: number
+const trend = (curr: number, prev: number) => {
+  const diff = curr - prev
+  if (diff > 0.03) return { arrow: "↑", color: "#C53030", label: "Rising" }
+  if (diff < -0.03) return { arrow: "↓", color: "#276749", label: "Declining" }
+  return { arrow: "→", color: "#718096", label: "Stable" }
 }
 
-/* ───────────────── helpers ───────────────── */
+const cardBase: React.CSSProperties = {
+  background: "#fff", border: "1px solid var(--border)",
+  borderRadius: 13, padding: "16px 18px", position: "relative",
+  boxShadow: "var(--shadow)",
+}
+const monoLabel: React.CSSProperties = {
+  fontSize: 9, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase" as const,
+  color: "var(--k-light)", fontFamily: "var(--mono)",
+}
+const driverBadge = (code: string): React.CSSProperties => ({
+  background: `${driverColors[code] || "#718096"}15`, color: driverColors[code] || "#718096",
+  padding: "1px 6px", borderRadius: 4, fontSize: 9,
+  fontFamily: "var(--mono)", fontWeight: 600,
+})
 
-const sevColor = (s: number) =>
-    s >= 0.8 ? "#E53E3E" : s >= 0.6 ? "#DD6B20" : s >= 0.4 ? "#D69E2E" : "#38A169"
+/* ─── Sector Tile ─── */
+function SectorTile({ sector, onClick }: { sector: Sector; onClick: () => void }) {
+  const top3 = sector.risks.slice(0, 3)
+  const avgCurr = sector.risks.reduce((s, r) => s + r.current_score, 0) / sector.risks.length
+  const avgPrev = sector.risks.reduce((s, r) => s + r.previous_score, 0) / sector.risks.length
+  const t = trend(avgCurr, avgPrev)
+  const newCount = sector.risks.filter((r) => r.is_new).length
 
-const sevLabel = (s: number) =>
-    s >= 0.8 ? "CRITICAL" : s >= 0.6 ? "HIGH" : s >= 0.4 ? "MEDIUM" : "LOW"
+  return (
+    <button onClick={onClick} style={{
+      background: "#fff", border: `1px solid var(--border)`,
+      borderRadius: 13, padding: "22px 20px", cursor: "pointer", textAlign: "left",
+      transition: "all 0.25s", position: "relative", overflow: "hidden", width: "100%",
+      boxShadow: "var(--shadow)",
+    }}
+      onMouseEnter={(e) => { e.currentTarget.style.borderColor = sector.color; e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "var(--shadow-md)" }}
+      onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "var(--shadow)" }}
+    >
+      <div style={{ position: "absolute", top: 0, left: "20%", right: "20%", height: 2, background: `linear-gradient(90deg, transparent, ${sector.color}40, transparent)` }} />
 
-const sevCls = (s: number) =>
-    s >= 0.8 ? "kb-c" : s >= 0.6 ? "kb-h" : s >= 0.4 ? "kb-m" : "kb-l"
-
-const ALL_THEMES = ["All", ...new Set(riskEvents.map((e) => e.internal_theme))]
-const ALL_DOMAINS = [
-    "All",
-    ...new Set(riskEvents.map((e) => e.structural_domain)),
-]
-
-/* ───────────────── Gauge ───────────────── */
-
-function Gauge({ value }: { value: number }) {
-    return (
-        <div style={{ textAlign: "center" }}>
-            <div
-                style={{
-                    fontSize: 32,
-                    fontWeight: 700,
-                    color: sevColor(value),
-                }}
-            >
-                {value.toFixed(2)}
-            </div>
-
-            <div
-                style={{
-                    marginTop: 6,
-                    padding: "4px 14px",
-                    borderRadius: 20,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    display: "inline-block",
-                    background: `${sevColor(value)}20`,
-                    color: sevColor(value),
-                }}
-            >
-                {sevLabel(value)}
-            </div>
-
-            <div
-                style={{
-                    marginTop: 6,
-                    fontSize: 10,
-                    color: "#94a3b8",
-                }}
-            >
-                AVG SEVERITY
-            </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+        <span style={{ fontSize: 28 }}>{sector.icon}</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>{sector.name}</div>
+          <div style={{ fontSize: 10, color: "var(--text-3)", fontFamily: "var(--mono)" }}>
+            TOP 10 OF {sector.total_catalog_size} RISKS
+          </div>
         </div>
-    )
-}
-
-/* ───────────────── Geo Map ───────────────── */
-
-function GeoMap({ events }: { events: RiskEvent[] }) {
-    const project = (lat: number, lon: number) => ({
-        x: ((lon + 180) / 360) * 560,
-        y: ((90 - lat) / 180) * 280,
-    })
-
-    return (
-        <svg viewBox="0 0 560 280" style={{ width: "100%" }}>
-            <rect width={560} height={280} fill="#07101E" />
-
-            {events.map((ev) => {
-                const { x, y } = project(ev.lat, ev.lon)
-
-                return (
-                    <circle
-                        key={ev.event_index}
-                        cx={x}
-                        cy={y}
-                        r={3 + ev.severity_score * 4}
-                        fill={sevColor(ev.severity_score)}
-                        opacity={0.8}
-                    />
-                )
-            })}
-        </svg>
-    )
-}
-
-/* ───────────────── KPI Card ───────────────── */
-
-function KPICard({
-    label,
-    value,
-    sub,
-    color,
-}: {
-    label: string
-    value: number | string
-    sub: string
-    color: string
-}) {
-    return (
-        <div
-            style={{
-                borderTop: `3px solid ${color}`,
-                padding: 16,
-                background: "#0B1626",
-                borderRadius: 10,
-            }}
-        >
-            <div style={{ fontSize: 10, color: "#94a3b8" }}>{label}</div>
-
-            <div
-                style={{
-                    fontSize: 36,
-                    fontWeight: 700,
-                    color,
-                }}
-            >
-                {value}
-            </div>
-
-            <div style={{ fontSize: 11, color: "#64748b" }}>{sub}</div>
+        <div style={{ textAlign: "right" }}>
+          <span style={{ fontSize: 20, color: t.color }}>{t.arrow}</span>
+          <div style={{ fontSize: 9, color: t.color, fontFamily: "var(--mono)" }}>{t.label}</div>
         </div>
-    )
+      </div>
+
+      {newCount > 0 && (
+        <div style={{ marginBottom: 10, display: "inline-flex", alignItems: "center", gap: 4, background: "#FFF5F5", border: "1px solid #FED7D7", borderRadius: 20, padding: "2px 8px", fontSize: 9, fontWeight: 600, color: "#C53030", fontFamily: "var(--mono)" }}>
+          ⚡ {newCount} NEW RISK{newCount > 1 ? "S" : ""} IN TOP 10
+        </div>
+      )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {top3.map((r) => (
+          <div key={r.risk_id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+            <span style={driverBadge(r.driver_code)}>{r.driver_code}</span>
+            <span style={{ color: "var(--text-2)", flex: 1 }}>{r.risk_name}</span>
+            {r.is_new && <span style={{ fontSize: 8, color: "#C53030", fontWeight: 700, fontFamily: "var(--mono)" }}>NEW</span>}
+            <span style={{ color: velColor(r.velocity), fontSize: 10 }}>{velIcon(r.velocity)}</span>
+          </div>
+        ))}
+      </div>
+
+      {sector.emerging_signals.length > 0 && (
+        <div style={{ marginTop: 10, fontSize: 10, color: "#B7791F", fontFamily: "var(--mono)" }}>
+          ⚠ {sector.emerging_signals.length} emerging signal{sector.emerging_signals.length > 1 ? "s" : ""} detected
+        </div>
+      )}
+    </button>
+  )
 }
 
-/* ───────────────── MAIN ───────────────── */
+/* ─── Risk Card ─── */
+function RiskCard({ risk }: { risk: SectorRisk }) {
+  const t = trend(risk.current_score, risk.previous_score)
+  const [expanded, setExpanded] = useState(false)
 
+  return (
+    <div style={cardBase}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+        <span style={{
+          background: "var(--k-light-blue)", color: "var(--k-blue)",
+          width: 28, height: 28, borderRadius: "50%",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 12, fontWeight: 700, fontFamily: "var(--mono)",
+        }}>
+          {risk.rank}
+        </span>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>{risk.risk_name}</span>
+            {risk.is_new && (
+              <span style={{ background: "#FFF5F5", color: "#C53030", padding: "1px 6px", borderRadius: 4, fontSize: 8, fontWeight: 700, fontFamily: "var(--mono)", border: "1px solid #FED7D7" }}>
+                NEW
+              </span>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: 6, marginTop: 3 }}>
+            <span style={driverBadge(risk.driver_code)}>{risk.driver_code}</span>
+            <span style={{ background: `${velColor(risk.velocity)}12`, color: velColor(risk.velocity), padding: "1px 6px", borderRadius: 4, fontSize: 9, fontFamily: "var(--mono)", fontWeight: 600 }}>
+              {velIcon(risk.velocity)} {risk.velocity.toUpperCase()}
+            </span>
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text)" }}>{risk.current_score.toFixed(2)}</div>
+          <div style={{ fontSize: 10, color: t.color, fontFamily: "var(--mono)" }}>
+            {t.arrow} {risk.previous_score.toFixed(2)}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ background: "var(--bg)", borderRadius: 4, height: 4, marginBottom: 10 }}>
+        <div style={{ height: 4, borderRadius: 4, width: `${risk.current_score * 100}%`, background: `linear-gradient(90deg, ${driverColors[risk.driver_code]}80, ${driverColors[risk.driver_code]})`, transition: "width 0.5s ease" }} />
+      </div>
+
+      <button onClick={() => setExpanded(!expanded)} style={{ background: "none", border: "none", color: "var(--k-blue)", fontSize: 11, cursor: "pointer", padding: 0, fontFamily: "var(--font)" }}>
+        {expanded ? "▾ Hide events" : "▸ Show supporting events"}
+      </button>
+
+      {expanded && (
+        <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+          {risk.supporting_events.map((ev, i) => (
+            <div key={i} style={{ fontSize: 11, color: "var(--text-2)", paddingLeft: 12, borderLeft: "2px solid var(--border)" }}>
+              {ev}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ─── Dropped Risk Row ─── */
+function DroppedRiskRow({ risk }: { risk: DroppedRisk }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "var(--bg)", borderRadius: 8, border: "1px solid var(--border)" }}>
+      <span style={{ fontSize: 11, color: "var(--text-3)", fontFamily: "var(--mono)", fontWeight: 600, minWidth: 50 }}>
+        #{risk.previous_rank} → #{risk.current_catalog_rank}
+      </span>
+      <span style={driverBadge(risk.driver_code)}>{risk.driver_code}</span>
+      <span style={{ fontSize: 12, color: "var(--text-2)", flex: 1 }}>{risk.risk_name}</span>
+      <span style={{ fontSize: 10, color: "var(--text-3)", fontStyle: "italic" }}>{risk.reason}</span>
+    </div>
+  )
+}
+
+/* ─── Emerging Signal Row ─── */
+function EmergingSignalRow({ signal }: { signal: EmergingSignal }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#FFFFF0", borderRadius: 8, border: "1px solid #FEFCBF" }}>
+      <span style={{ fontSize: 14 }}>⚠</span>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 12, color: "var(--text-2)" }}>{signal.headline}</div>
+        <div style={{ fontSize: 10, color: "var(--text-3)", fontFamily: "var(--mono)", marginTop: 2 }}>
+          {signal.source} · {signal.date}
+        </div>
+      </div>
+      <span style={{ fontSize: 9, color: "#B7791F", fontFamily: "var(--mono)", fontWeight: 600, background: "#FFFFF0", padding: "2px 8px", borderRadius: 4, border: "1px solid #FEFCBF" }}>
+        UNMATCHED
+      </span>
+    </div>
+  )
+}
+
+/* ─── Sector Detail View ─── */
+function SectorDetail({ sector, onBack }: { sector: Sector; onBack: () => void }) {
+  const [showPrevious, setShowPrevious] = useState(false)
+
+  const radarData = sector.risks.map((r) => ({
+    risk: r.risk_name.length > 18 ? r.risk_name.slice(0, 16) + "…" : r.risk_name,
+    current: +(r.current_score * 100).toFixed(0),
+    previous: +(r.previous_score * 100).toFixed(0),
+    fullName: r.risk_name,
+  }))
+
+  const avgScore = sector.risks.reduce((s, r) => s + r.current_score, 0) / sector.risks.length
+  const highVel = sector.risks.filter((r) => r.velocity === "high").length
+  const rising = sector.risks.filter((r) => r.current_score - r.previous_score > 0.03).length
+  const newEntries = sector.risks.filter((r) => r.is_new).length
+
+  return (
+    <div style={{ animation: "fadeUp 0.4s ease" }}>
+      {/* Back + Header */}
+      <button onClick={onBack} className="k-btn k-btn-outline" style={{ padding: "6px 14px", fontSize: 12, marginBottom: 20 }}>
+        ← All Sectors
+      </button>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 8 }}>
+        <span style={{ fontSize: 36 }}>{sector.icon}</span>
+        <div>
+          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: "var(--text)" }}>
+            {sector.name} Risk Radar
+          </h2>
+          <div style={{ ...monoLabel, color: "var(--text-3)", marginTop: 2 }}>
+            TOP 10 OF {sector.total_catalog_size} RISKS · RANKED BY LIVE NEWS VELOCITY
+          </div>
+        </div>
+      </div>
+
+      {/* Narrative */}
+      <div style={{ ...cardBase, marginBottom: 24, borderLeft: `3px solid ${sector.color}` }}>
+        <div style={{ ...monoLabel, marginBottom: 6 }}>WEEKLY SECTOR INTELLIGENCE</div>
+        <p style={{ fontSize: 13, lineHeight: 1.7, color: "var(--text-2)", margin: 0 }}>
+          {sector.narrative}
+        </p>
+      </div>
+
+      {/* KPI row */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, marginBottom: 24 }}>
+        {[
+          { label: "AVG RISK SCORE", value: avgScore.toFixed(2), color: "var(--k-blue)" },
+          { label: "HIGH VELOCITY", value: highVel, color: "#C53030" },
+          { label: "RISKS RISING", value: rising, color: "#C05621" },
+          { label: "NEW IN TOP 10", value: newEntries, color: "#005EB8" },
+          { label: "CATALOG SIZE", value: sector.total_catalog_size, color: "#00338D" },
+        ].map((kpi) => (
+          <div key={kpi.label} style={{ borderTop: `3px solid ${kpi.color}`, padding: 16, background: "#fff", borderRadius: 10, boxShadow: "var(--shadow)", border: "1px solid var(--border)" }}>
+            <div style={{ fontSize: 9, color: "var(--text-3)", fontFamily: "var(--mono)", letterSpacing: ".1em" }}>{kpi.label}</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color: kpi.color }}>{kpi.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Radar Chart */}
+      <div style={{ ...cardBase, marginBottom: 24, padding: 20 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <div style={monoLabel}>RISK RADAR — DYNAMIC TOP 10</div>
+          <button onClick={() => setShowPrevious(!showPrevious)} className="k-btn k-btn-outline" style={{
+            padding: "5px 12px", fontSize: 11,
+            background: showPrevious ? "var(--k-light-blue)" : "#fff",
+          }}>
+            {showPrevious ? "◉ Today vs Last Quarter" : "○ Show Last Quarter"}
+          </button>
+        </div>
+
+        <ResponsiveContainer width="100%" height={420}>
+          <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="75%">
+            <PolarGrid stroke="var(--border)" />
+            <PolarAngleAxis dataKey="risk" tick={{ fill: "var(--text-3)", fontSize: 10 }} />
+            <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: "var(--text-3)", fontSize: 9 }} axisLine={false} />
+            {showPrevious && (
+              <Radar name="Last Quarter" dataKey="previous" stroke="#CBD5E0" fill="rgba(203,213,224,0.15)" strokeWidth={1.5} strokeDasharray="4 4" />
+            )}
+            <Radar name="Current" dataKey="current" stroke={sector.color} fill={`${sector.color}25`} strokeWidth={2} />
+            <Tooltip contentStyle={{ background: "#fff", border: "1px solid var(--border)", borderRadius: 9, fontSize: 12, boxShadow: "var(--shadow-md)" }} formatter={(value, name) => [`${value}%`, name]} />
+            {showPrevious && <Legend wrapperStyle={{ fontSize: 11, color: "var(--text-3)" }} />}
+          </RadarChart>
+        </ResponsiveContainer>
+
+        {showPrevious && (
+          <div style={{ marginTop: 12, padding: "10px 14px", background: "var(--k-light-blue)", borderRadius: 8, fontSize: 11, color: "var(--text-2)" }}>
+            ℹ The radar shape may differ from last quarter — risks enter and exit the Top 10 based on live news velocity.
+            {newEntries > 0 && ` ${newEntries} risk${newEntries > 1 ? "s" : ""} entered the Top 10 this quarter.`}
+            {sector.dropped.length > 0 && ` ${sector.dropped.length} risk${sector.dropped.length > 1 ? "s" : ""} dropped out.`}
+          </div>
+        )}
+      </div>
+
+      {/* Risk Cards */}
+      <div style={{ ...monoLabel, marginBottom: 12 }}>ALL TOP 10 RISKS — RANKED BY COMPOSITE SCORE</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginBottom: 24 }}>
+        {sector.risks.map((r) => <RiskCard key={r.risk_id} risk={r} />)}
+      </div>
+
+      {/* Recently Dropped */}
+      {sector.dropped.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ ...monoLabel, marginBottom: 10, color: "var(--text-3)" }}>
+            RECENTLY DROPPED FROM TOP 10
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {sector.dropped.map((d) => <DroppedRiskRow key={d.risk_id} risk={d} />)}
+          </div>
+          <div style={{ fontSize: 10, color: "var(--text-3)", marginTop: 8, fontFamily: "var(--mono)" }}>
+            These risks remain in the {sector.total_catalog_size}-risk catalog and will re-enter the Top 10 if velocity increases.
+          </div>
+        </div>
+      )}
+
+      {/* Emerging Signals */}
+      {sector.emerging_signals.length > 0 && (
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ ...monoLabel, marginBottom: 4, color: "#B7791F" }}>
+            ⚠ EMERGING SIGNALS — UNMATCHED ARTICLES
+          </div>
+          <div style={{ fontSize: 11, color: "var(--text-3)", marginBottom: 10 }}>
+            These high-confidence articles from Tier-1 sources could not be matched to any existing risk in the {sector.name} catalog.
+            They may indicate a new risk category that KPMG analysts should review.
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {sector.emerging_signals.map((s) => <EmergingSignalRow key={s.id} signal={s} />)}
+          </div>
+        </div>
+      )}
+
+      {/* CTA */}
+      <div style={{
+        background: "linear-gradient(135deg, var(--k-light-blue), var(--k-light-blue-2))",
+        border: "1px solid var(--border)", borderRadius: 13, padding: "28px 24px", textAlign: "center",
+      }}>
+        <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>
+          See how your enterprise compares
+        </div>
+        <div style={{ fontSize: 12, color: "var(--text-2)", marginBottom: 16 }}>
+          Start your risk assessment to get a personalized register with a dynamic Watch List that surfaces risks you're not tracking
+        </div>
+        <button className="k-btn k-btn-primary" style={{ padding: "10px 28px", fontSize: 13 }}>
+          Start Risk Assessment →
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Main Component ─── */
 export default function SectorExplorer() {
-    const [theme, setTheme] = useState("All")
-    const [domain, setDomain] = useState("All")
-    const [sevMin, setSevMin] = useState(0)
+  const [selectedSector, setSelectedSector] = useState<Sector | null>(null)
 
-    const filtered = useMemo(
-        () =>
-            riskEvents.filter(
-                (e) =>
-                    (theme === "All" || e.internal_theme === theme) &&
-                    (domain === "All" || e.structural_domain === domain) &&
-                    e.severity_score >= sevMin
-            ),
-        [theme, domain, sevMin]
-    )
+  if (selectedSector) {
+    return <SectorDetail sector={selectedSector} onBack={() => setSelectedSector(null)} />
+  }
 
-    const total = filtered.length
+  return (
+    <div style={{ animation: "fadeUp 0.4s ease" }}>
+      <h2 style={{ fontSize: 22, fontWeight: 700, margin: "0 0 4px", color: "var(--text)" }}>
+        Sector Risk Radar
+      </h2>
+      <p style={{ fontSize: 13, color: "var(--text-2)", margin: "0 0 6px" }}>
+        Dynamic Top 10 risks per sector, ranked by live news velocity from a catalog of {sectors.reduce((s, sec) => s + sec.total_catalog_size, 0)}+ risks
+      </p>
+      <p style={{ fontSize: 11, color: "var(--text-3)", margin: "0 0 24px", fontFamily: "var(--mono)" }}>
+        Risks enter and exit the Top 10 as the world changes. New entrants are marked with ⚡
+      </p>
 
-    const critical = filtered.filter((e) => e.severity_score >= 0.8).length
-    const high = filtered.filter(
-        (e) => e.severity_score >= 0.6 && e.severity_score < 0.8
-    ).length
-    const medium = filtered.filter(
-        (e) => e.severity_score >= 0.4 && e.severity_score < 0.6
-    ).length
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
+        {sectors.map((s) => (
+          <SectorTile key={s.id} sector={s} onClick={() => setSelectedSector(s)} />
+        ))}
+      </div>
 
-    const avgSev =
-        total > 0
-            ? filtered.reduce((s, e) => s + e.severity_score, 0) / total
-            : 0
-
-    const top10 = [...filtered]
-        .sort((a, b) => b.severity_score - a.severity_score)
-        .slice(0, 10)
-
-    const domainData = ALL_DOMAINS.slice(1)
-        .map((d) => ({
-            name: d,
-            count: filtered.filter((e) => e.structural_domain === d).length,
-        }))
-        .filter((d) => d.count > 0)
-
-    return (
-        <div style={{ padding: 30 }}>
-            <h2 style={{ marginBottom: 10 }}>Sector Risk Explorer</h2>
-
-            <p style={{ marginBottom: 20 }}>
-                {total} events · filter by theme, domain, severity
-            </p>
-
-            {/* KPI ROW */}
-
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(4,1fr)",
-                    gap: 12,
-                    marginBottom: 20,
-                }}
-            >
-                <KPICard
-                    label="Critical Risks"
-                    value={critical}
-                    sub="Severity ≥ 0.8"
-                    color="#E53E3E"
-                />
-
-                <KPICard
-                    label="High Risks"
-                    value={high}
-                    sub="0.6 – 0.8"
-                    color="#DD6B20"
-                />
-
-                <KPICard
-                    label="Medium Risks"
-                    value={medium}
-                    sub="0.4 – 0.6"
-                    color="#D69E2E"
-                />
-
-                <KPICard
-                    label="Total Tracked"
-                    value={total}
-                    sub="Filtered events"
-                    color="#3182CE"
-                />
-            </div>
-
-            {/* GAUGE */}
-
-            <div style={{ marginBottom: 30 }}>
-                <Gauge value={avgSev} />
-            </div>
-
-            {/* DOMAIN BAR */}
-
-            <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={domainData}>
-                    <XAxis dataKey="name" hide />
-                    <YAxis />
-                    <Tooltip />
-
-                    <Bar dataKey="count">
-                        {domainData.map((_, i) => (
-                            <Cell key={i} fill={`hsl(${210 - i * 12},60%,55%)`} />
-                        ))}
-                    </Bar>
-                </BarChart>
-            </ResponsiveContainer>
-
-            {/* MAP */}
-
-            <div style={{ marginTop: 30 }}>
-                <GeoMap events={filtered} />
-            </div>
-
-            {/* TOP EVENTS */}
-
-            <div style={{ marginTop: 30 }}>
-                <h3>Top Risk Events</h3>
-
-                {top10.map((ev) => (
-                    <div
-                        key={ev.event_index}
-                        style={{
-                            padding: 10,
-                            borderBottom: "1px solid #1e293b",
-                        }}
-                    >
-                        <b>{ev.headline}</b>
-
-                        <div style={{ fontSize: 12, color: "#64748b" }}>
-                            {ev.structural_domain}
-                        </div>
-
-                        <div style={{ color: sevColor(ev.severity_score) }}>
-                            Severity {ev.severity_score.toFixed(2)}
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    )
+      <div style={{ marginTop: 28, textAlign: "center", fontSize: 11, color: "var(--text-3)", fontFamily: "var(--mono)" }}>
+        Radar refreshed daily at 06:00 UTC · Velocity updated every 4 hours · {sectors.reduce((s, sec) => s + sec.total_catalog_size, 0)} risks scored across {sectors.length} sectors
+      </div>
+    </div>
+  )
 }

@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+docs/
+.vscode/
 
 # Build output
 dist/

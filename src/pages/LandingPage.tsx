@@ -1,229 +1,427 @@
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 
-function SoftField() {
+/* ─── Connected morphing graph — ALL nodes linked, moves as one shape ─────── */
+function MorphingGraph() {
     const ref = useRef<HTMLCanvasElement>(null)
+
     useEffect(() => {
-        const cv = ref.current!; const ctx = cv.getContext('2d')!
-        let raf: number; const mouse = { x: -999, y: -999 }
-        const resize = () => { cv.width = cv.offsetWidth; cv.height = cv.offsetHeight }
-        resize(); window.addEventListener('resize', resize)
-        const nodes = Array.from({ length: 32 }, () => ({
-            x: Math.random() * cv.width, y: Math.random() * cv.height,
-            vx: (Math.random() - 0.5) * 0.18, vy: (Math.random() - 0.5) * 0.18,
-            r: Math.random() * 1.6 + 0.6, p: Math.random() * Math.PI * 2,
-        }))
-        cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top })
+        const cv = ref.current!
+        const ctx = cv.getContext('2d')!
+        let raf: number
+
+        const resize = () => {
+            cv.width = cv.offsetWidth
+            cv.height = cv.offsetHeight
+        }
+        resize()
+        window.addEventListener('resize', resize)
+
+        // 12 nodes — all connected to each other (full mesh)
+        // They drift slowly, and because ALL are connected you see a morphing polygon/web
+        const N = 12
+        const nodes = Array.from({ length: N }, (_, i) => {
+            const angle = (i / N) * Math.PI * 2
+            const radius = 0.28 * Math.min(cv.width, cv.height)
+            const cx = cv.width * 0.5
+            const cy = cv.height * 0.5
+            return {
+                x: cx + radius * Math.cos(angle),
+                y: cy + radius * Math.sin(angle),
+                vx: (Math.random() - 0.5) * 0.35,
+                vy: (Math.random() - 0.5) * 0.35,
+                r: Math.random() * 2.5 + 2.5,
+                phase: (i / N) * Math.PI * 2,
+                // Each node gently orbits around its own slow-moving centre
+                orbitAngle: (i / N) * Math.PI * 2,
+                orbitSpeed: 0.003 + Math.random() * 0.002,
+                orbitRadius: 60 + Math.random() * 80,
+                baseCx: cx + (Math.random() - 0.5) * cv.width * 0.3,
+                baseCy: cy + (Math.random() - 0.5) * cv.height * 0.35,
+            }
+        })
+
         const draw = () => {
             ctx.clearRect(0, 0, cv.width, cv.height)
+
+            // Update — each node gently orbits its base centre
             nodes.forEach(n => {
-                n.x += n.vx; n.y += n.vy; n.p += 0.015
-                if (n.x < 0 || n.x > cv.width) n.vx *= -1
-                if (n.y < 0 || n.y > cv.height) n.vy *= -1
-                const dx = n.x - mouse.x, dy = n.y - mouse.y, d = Math.hypot(dx, dy)
-                if (d < 100) { n.x += dx / d * 0.4; n.y += dy / d * 0.4 }
+                n.orbitAngle += n.orbitSpeed
+                n.phase += 0.012
+                // Target position = orbit around base
+                const tx = n.baseCx + n.orbitRadius * Math.cos(n.orbitAngle)
+                const ty = n.baseCy + n.orbitRadius * Math.sin(n.orbitAngle)
+                // Smoothly move toward target
+                n.x += (tx - n.x) * 0.012
+                n.y += (ty - n.y) * 0.012
             })
-            for (let i = 0; i < nodes.length; i++)
+
+            // Draw ALL edges between ALL nodes (full mesh — every node connected to every other)
+            for (let i = 0; i < nodes.length; i++) {
                 for (let j = i + 1; j < nodes.length; j++) {
-                    const a = nodes[i], b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y)
-                    if (d < 110) {
-                        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y)
-                        ctx.strokeStyle = `rgba(0,163,224,${(1 - d / 110) * 0.11})`
-                        ctx.lineWidth = 0.5; ctx.stroke()
+                    const a = nodes[i], b = nodes[j]
+                    const d = Math.hypot(a.x - b.x, a.y - b.y)
+                    // Fade based on distance — far edges are very faint
+                    const maxDist = 380
+                    if (d < maxDist) {
+                        const alpha = (1 - d / maxDist) * 0.28
+                        ctx.beginPath()
+                        ctx.moveTo(a.x, a.y)
+                        ctx.lineTo(b.x, b.y)
+                        ctx.strokeStyle = `rgba(0, 51, 141, ${alpha})`
+                        ctx.lineWidth = 0.75
+                        ctx.stroke()
                     }
                 }
+            }
+
+            // Draw nodes on top of edges
             nodes.forEach(n => {
-                const g = 1 + 0.18 * Math.sin(n.p)
-                const gr = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r * 5 * g)
-                gr.addColorStop(0, 'rgba(0,163,224,0.65)'); gr.addColorStop(0.5, 'rgba(0,94,184,0.18)'); gr.addColorStop(1, 'rgba(0,94,184,0)')
-                ctx.beginPath(); ctx.arc(n.x, n.y, n.r * g, 0, Math.PI * 2)
-                ctx.fillStyle = gr; ctx.fill()
+                const pulse = 1 + 0.18 * Math.sin(n.phase)
+
+                // Soft glow ring
+                const glow = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r * 5 * pulse)
+                glow.addColorStop(0, 'rgba(0, 51, 141, 0.28)')
+                glow.addColorStop(0.5, 'rgba(0, 51, 141, 0.08)')
+                glow.addColorStop(1, 'rgba(0, 51, 141, 0)')
+                ctx.beginPath()
+                ctx.arc(n.x, n.y, n.r * 5 * pulse, 0, Math.PI * 2)
+                ctx.fillStyle = glow
+                ctx.fill()
+
+                // Solid core dot
+                ctx.beginPath()
+                ctx.arc(n.x, n.y, n.r * pulse, 0, Math.PI * 2)
+                ctx.fillStyle = 'rgba(0, 51, 141, 0.75)'
+                ctx.fill()
             })
+
             raf = requestAnimationFrame(draw)
         }
-        draw()
-        return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
-    }, [])
-    return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 0 }} />
-}
 
-function CubeCluster() {
-    const ref = useRef<HTMLCanvasElement>(null)
-    useEffect(() => {
-        const cv = ref.current!; const ctx = cv.getContext('2d')!
-        let raf: number, t = 0
-        const resize = () => { cv.width = cv.offsetWidth; cv.height = cv.offsetHeight }
-        resize(); window.addEventListener('resize', resize)
-        const verts: [number, number, number][] = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
-        const edges: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]
-        const cubes = [
-            { s: 62, ox: 0, oy: 0, ph: 0, sx: 0.005, sy: 0.007, op: 0.5 },
-            { s: 36, ox: 76, oy: -46, ph: 1.1, sx: 0.008, sy: 0.005, op: 0.24 },
-            { s: 20, ox: -38, oy: 65, ph: 2.3, sx: 0.011, sy: 0.009, op: 0.15 },
-        ]
-        const rx = (v: [number, number, number], a: number): [number, number, number] => [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)]
-        const ry = (v: [number, number, number], a: number): [number, number, number] => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)]
-        const proj = (v: [number, number, number], cx: number, cy: number, s: number) => { const z = v[2] + 4, f = s * 3.2 / z; return [cx + v[0] * f, cy + v[1] * f, z] as [number, number, number] }
-        const draw = () => {
-            ctx.clearRect(0, 0, cv.width, cv.height)
-            const CX = cv.width * 0.62, CY = cv.height * 0.5
-            cubes.forEach(c => {
-                const ax = t * c.sx + c.ph, ay = t * c.sy + c.ph * 1.3
-                const p = verts.map(v => proj(ry(rx(v, ax), ay), CX + c.ox, CY + c.oy, c.s))
-                edges.forEach(([a, b]) => {
-                    const pa = p[a], pb = p[b], alpha = c.op * Math.min(1, (pa[2] + pb[2]) / 6)
-                    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1])
-                    ctx.strokeStyle = `rgba(0,163,224,${alpha})`; ctx.lineWidth = c.s > 50 ? 1 : 0.6; ctx.stroke()
-                })
-                p.forEach(([px, py]) => {
-                    ctx.beginPath(); ctx.arc(px, py, c.s > 50 ? 2.2 : 1.4, 0, Math.PI * 2)
-                    ctx.fillStyle = `rgba(99,195,208,${c.op * 0.75})`; ctx.fill()
-                })
-            })
-            t++; raf = requestAnimationFrame(draw)
+        draw()
+        return () => {
+            cancelAnimationFrame(raf)
+            window.removeEventListener('resize', resize)
         }
-        draw()
-        return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
     }, [])
-    return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 1, pointerEvents: 'none' }} />
+
+    return (
+        <canvas
+            ref={ref}
+            style={{
+                position: 'absolute',
+                top: 0, right: 0, bottom: 0,
+                width: '52%',
+                height: '100%',
+                zIndex: 1,
+                pointerEvents: 'none',
+            }}
+        />
+    )
 }
 
-function FCard({ icon, title, desc, i }: { icon: string; title: string; desc: string; i: number }) {
+/* ─── Feature card ─────────────────────────────────────────────────────────── */
+function FeatureCard({ icon, title, desc, accent, delay }: {
+    icon: string; title: string; desc: string; accent: string; delay: number
+}) {
     const [hov, setHov] = useState(false)
     return (
-        <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} style={{
-            background: hov ? 'rgba(0,94,184,0.09)' : 'rgba(11,22,38,0.55)',
-            border: `1px solid ${hov ? 'rgba(0,163,224,0.3)' : 'rgba(0,94,184,0.16)'}`,
-            borderRadius: 14, padding: '30px 26px', backdropFilter: 'blur(12px)',
-            transform: hov ? 'translateY(-4px)' : 'translateY(0)',
-            transition: 'all 0.3s cubic-bezier(.4,0,.2,1)',
-            boxShadow: hov ? '0 14px 40px rgba(0,32,91,0.25)' : 'none',
-            animationDelay: `${i * 0.11}s`, animation: 'fadeUp 0.6s ease both', cursor: 'default',
-        }}>
-            <div style={{ width: 42, height: 42, borderRadius: 9, background: 'rgba(0,94,184,0.16)', border: '1px solid rgba(0,163,224,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, marginBottom: 18 }}>{icon}</div>
-            <h3 style={{ fontFamily: "'Sora',sans-serif", fontSize: 15, fontWeight: 600, marginBottom: 9, color: hov ? '#E2EBF6' : '#A8C4E0', transition: 'color 0.3s', letterSpacing: -0.2 }}>{title}</h3>
-            <p style={{ color: 'rgba(140,170,200,0.55)', lineHeight: 1.75, fontSize: 13 }}>{desc}</p>
+        <div
+            onMouseEnter={() => setHov(true)}
+            onMouseLeave={() => setHov(false)}
+            style={{
+                background: '#fff',
+                border: `1px solid ${hov ? accent + '45' : '#E2E8F0'}`,
+                borderTop: `3px solid ${hov ? accent : '#E2E8F0'}`,
+                borderRadius: '0 0 12px 12px',
+                padding: '24px 22px',
+                boxShadow: hov ? `0 10px 32px rgba(0,0,0,0.08)` : '0 1px 4px rgba(0,0,0,0.04)',
+                transform: hov ? 'translateY(-4px)' : 'translateY(0)',
+                transition: 'all 0.25s ease',
+                cursor: 'default',
+                animationDelay: `${delay}s`,
+                animation: 'fadeUp .5s ease both',
+            }}
+        >
+            <div style={{ fontSize: 22, marginBottom: 14 }}>{icon}</div>
+            <h3 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 17, fontWeight: 700, color: '#00205B', marginBottom: 9, letterSpacing: '0.02em', textTransform: 'uppercase' as const }}>{title}</h3>
+            <p style={{ color: '#64748B', lineHeight: 1.72, fontSize: 13, fontFamily: "'Sora',sans-serif" }}>{desc}</p>
         </div>
     )
 }
 
+/* ─── Module tile ─────────────────────────────────────────────────────────── */
+function ModuleTile({ label, id, tag, path, accent, nav }: {
+    label: string; id: string; tag: string; path: string; accent: string; nav: (p: string) => void
+}) {
+    const [hov, setHov] = useState(false)
+    const isFree = tag === 'Free'
+    return (
+        <button onClick={() => nav(path)} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} style={{
+            background: hov ? '#fff' : '#F8FAFC',
+            border: `1px solid ${hov ? accent + '55' : '#E2E8F0'}`,
+            borderRadius: 12, padding: '18px 16px',
+            cursor: 'pointer', textAlign: 'left' as const,
+            boxShadow: hov ? '0 6px 20px rgba(0,0,0,0.07)' : '0 1px 3px rgba(0,0,0,0.04)',
+            transform: hov ? 'translateY(-3px)' : 'translateY(0)',
+            transition: 'all 0.22s ease', fontFamily: "'Rajdhani',sans-serif",
+        }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: accent, opacity: 0.85 }} />
+                <span style={{ fontSize: 8, padding: '2px 8px', borderRadius: 20, fontWeight: 700, fontFamily: "'Sora',sans-serif", letterSpacing: '0.05em', background: isFree ? '#EBF8FF' : '#E8F0FB', color: isFree ? '#005EB8' : '#00338D', border: `1px solid ${isFree ? '#BEE3F8' : '#B3CDE8'}` }}>{tag}</span>
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#00205B', marginBottom: 4, letterSpacing: '0.04em', textTransform: 'uppercase' as const }}>{label}</div>
+            <div style={{ fontSize: 9, color: '#94A3B8', fontFamily: "'Sora',sans-serif", letterSpacing: '0.06em' }}>{id}</div>
+        </button>
+    )
+}
+
+/* ─── Main ─────────────────────────────────────────────────────────────────── */
 export default function LandingPage() {
     const nav = useNavigate()
     const [scrolled, setScrolled] = useState(false)
+
     useEffect(() => {
         const fn = () => setScrolled(window.scrollY > 30)
         window.addEventListener('scroll', fn)
         return () => window.removeEventListener('scroll', fn)
     }, [])
 
+    const navLinks = [
+        { label: 'Home', path: '/' },
+        { label: 'Global Risk Radar', path: '/global-risk-radar' },
+        { label: 'Sector Risk Radar', path: '/sector-risk-radar' },
+        { label: 'ERM', path: '/erm' },
+        { label: 'DRA', path: '/dra' },
+        { label: 'Asset Registry', path: '/asset-registry' },
+    ]
+
     return (
         <>
             <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Sora:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
         *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-        body{background:#07101E;color:#E2EBF6;font-family:'Sora',sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+        html{scroll-behavior:smooth;}
+        body{background:#F4F7FB;color:#00205B;font-family:'Sora',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
         @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
-        @keyframes pulse{0%,100%{opacity:0.5;}50%{opacity:1;}}
-        ::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-thumb{background:rgba(0,94,184,0.4);border-radius:3px;}
-        .nb{display:inline-flex;align-items:center;gap:8px;border-radius:9px;font-family:'Sora',sans-serif;cursor:pointer;transition:all .22s ease;border:none;font-weight:600;letter-spacing:.02em;}
-        .nbp{background:#005EB8;color:#fff;box-shadow:0 4px 14px rgba(0,94,184,0.28);}
-        .nbp:hover{background:#00A3E0;box-shadow:0 6px 20px rgba(0,163,224,0.3);transform:translateY(-1px);}
-        .nbg{background:transparent;color:#00A3E0;border:1px solid rgba(0,163,224,0.3);}
-        .nbg:hover{background:rgba(0,163,224,0.07);transform:translateY(-1px);}
+        @keyframes pulse{0%,100%{opacity:.3;}50%{opacity:1;}}
+        ::-webkit-scrollbar{width:4px;}
+        ::-webkit-scrollbar-thumb{background:#CBD5E0;border-radius:4px;}
+        .nlink{background:none;border:none;cursor:pointer;color:#475569;font-size:13px;font-weight:500;padding:7px 14px;border-radius:8px;font-family:'Sora',sans-serif;transition:all .18s;letter-spacing:.01em;}
+        .nlink:hover{color:#00338D;background:#EBF4FD;}
       `}</style>
 
-            {/* Nav */}
-            <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200, height: 58, padding: '0 40px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: scrolled ? 'rgba(7,16,30,0.9)' : 'transparent', backdropFilter: scrolled ? 'blur(14px)' : 'none', borderBottom: scrolled ? '1px solid rgba(0,94,184,0.13)' : '1px solid transparent', transition: 'all 0.3s' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                    <div style={{ background: '#005EB8', color: '#fff', fontFamily: "'JetBrains Mono',monospace", fontWeight: 500, fontSize: 9, padding: '3px 7px', borderRadius: 3, letterSpacing: 2 }}>KPMG</div>
-                    <div>
-                        <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 14, fontWeight: 700, letterSpacing: 3, lineHeight: 1.1 }}>K-LYNX</div>
-                        <div style={{ fontSize: 7, color: 'rgba(140,170,200,0.35)', letterSpacing: 3, lineHeight: 1, fontFamily: "'JetBrains Mono',monospace" }}>RISK RADAR</div>
-                    </div>
+            {/* ── NAVBAR ── */}
+            <nav style={{
+                position: 'fixed', top: 0, left: 0, right: 0, zIndex: 300,
+                height: 76, padding: '0 56px',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                background: scrolled ? 'rgba(255,255,255,0.97)' : 'rgba(255,255,255,0.92)',
+                backdropFilter: 'blur(20px)',
+                borderBottom: scrolled ? '1px solid #E2E8F0' : '1px solid rgba(226,232,240,0.6)',
+                boxShadow: scrolled ? '0 4px 24px rgba(0,0,0,0.07)' : 'none',
+                transition: 'all 0.3s',
+            }}>
+                {/* KPMG logo — navy blue, taller */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexShrink: 0 }}>
+                    <img
+                        src="/KPMG.svg"
+                        alt="KPMG"
+                        style={{
+                            height: 33,
+                            width: 'auto',
+                            filter: 'none'
+                        }}
+                    />
+                    <div style={{ width: 1, height: 38, background: '#E2E8F0' }} />
+
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 12, color: 'rgba(180,204,230,0.55)', cursor: 'pointer', padding: '5px 12px' }}>Home</span>
-                    <button className="nb nbg" style={{ padding: '6px 16px', fontSize: 12 }} onClick={() => nav('/signin')}>Sign In</button>
-                    <button className="nb nbp" style={{ padding: '6px 16px', fontSize: 12 }}>Request Demo</button>
+
+                {/* Nav links */}
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                    {navLinks.map(l => (
+                        <button key={l.path} className="nlink" onClick={() => nav(l.path)}>{l.label}</button>
+                    ))}
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                    <button onClick={() => nav('/signin')} style={{ background: 'transparent', color: '#00338D', border: '1.5px solid #00338D', borderRadius: 8, padding: '9px 22px', fontSize: 13, fontWeight: 600, fontFamily: "'Rajdhani',sans-serif", cursor: 'pointer', transition: 'all 0.2s', letterSpacing: '0.06em', textTransform: 'uppercase' as const }}
+                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#EBF4FD'}
+                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}>
+                        Sign In
+                    </button>
+                    <button onClick={() => nav('/global-risk-radar')} style={{ background: '#00338D', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 700, fontFamily: "'Rajdhani',sans-serif", cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 3px 14px rgba(0,51,141,0.3)', letterSpacing: '0.06em', textTransform: 'uppercase' as const }}
+                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#002870'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)' }}
+                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#00338D'; (e.currentTarget as HTMLElement).style.transform = 'translateY(0)' }}>
+                        Request Demo
+                    </button>
                 </div>
             </nav>
 
-            {/* Hero */}
-            <section style={{ minHeight: '100vh', position: 'relative', display: 'flex', alignItems: 'center', overflow: 'hidden', background: 'linear-gradient(160deg,#07101E 0%,#0A1628 55%,#070F1B 100%)' }}>
-                <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse 50% 65% at 65% 50%,rgba(0,94,184,0.07) 0%,transparent 65%)' }} />
-                <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.2, backgroundImage: `linear-gradient(rgba(0,94,184,0.08) 1px,transparent 1px),linear-gradient(90deg,rgba(0,94,184,0.08) 1px,transparent 1px)`, backgroundSize: '52px 52px' }} />
-                <SoftField />
-                <CubeCluster />
+            {/* ── HERO ── */}
+            <section style={{
+                minHeight: '100vh', position: 'relative',
+                display: 'flex', alignItems: 'center', overflow: 'hidden',
+                background: 'linear-gradient(155deg, #FFFFFF 0%, #F0F6FF 45%, #EBF4FD 75%, #F5F0FF 100%)',
+            }}>
+                {/* Top accent stripe */}
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: 'linear-gradient(90deg, #00338D 0%, #005EB8 50%, #0091DA 100%)', zIndex: 10 }} />
 
-                <div style={{ position: 'relative', zIndex: 10, padding: '100px 56px 80px', maxWidth: 580 }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '5px 13px', borderRadius: 40, background: 'rgba(0,94,184,0.09)', border: '1px solid rgba(0,163,224,0.2)', fontSize: 10, letterSpacing: '0.12em', color: '#63C3D0', fontFamily: "'JetBrains Mono',monospace", marginBottom: 26, animation: 'fadeUp 0.6s ease both' }}>
-                        <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#00A3E0', display: 'inline-block', animation: 'pulse 2s infinite' }} />
-                        AI-Powered Risk Intelligence
+                {/* Faint dot grid — left side only */}
+                <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '50%', zIndex: 0, pointerEvents: 'none', backgroundImage: 'radial-gradient(circle, rgba(0,94,184,0.08) 1px, transparent 1px)', backgroundSize: '36px 36px', opacity: 0.5 }} />
+
+                {/* Morphing connected graph — RIGHT SIDE ONLY */}
+                <MorphingGraph />
+
+                {/* Left content */}
+                <div style={{ position: 'relative', zIndex: 10, padding: '110px 56px 80px', maxWidth: '52%' }}>
+
+                    {/* Eyebrow */}
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 16px', borderRadius: 4, background: 'rgba(0,94,184,0.06)', border: '1px solid rgba(0,94,184,0.18)', marginBottom: 28, animation: 'fadeUp 0.5s ease both' }}>
+                        <span style={{ fontSize: 10, color: '#00338D', letterSpacing: '0.16em', fontFamily: "'JetBrains Mono',monospace", fontWeight: 500, textTransform: 'uppercase' as const }}>
+                            KPMG · AI-Powered Risk Intelligence
+                        </span>
+                        <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#38A169', display: 'inline-block', animation: 'pulse 2s infinite' }} />
                     </div>
 
-                    <h1 style={{ fontFamily: "'Sora',sans-serif", fontSize: 'clamp(38px,5vw,68px)', fontWeight: 700, lineHeight: 1.08, marginBottom: 20, letterSpacing: '-0.03em', animation: 'fadeUp 0.7s 0.08s ease both' }}>
-                        <span style={{ color: '#E2EBF6' }}>K-LYNX</span><br />
-                        <span style={{ background: 'linear-gradient(120deg,#005EB8 0%,#00A3E0 50%,#63C3D0 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Risk Radar</span>
+                    {/* Headline */}
+                    <h1 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 'clamp(48px,6vw,84px)', fontWeight: 700, lineHeight: 1.02, letterSpacing: '0.02em', marginBottom: 24, textTransform: 'uppercase' as const, animation: 'fadeUp 0.6s 0.08s ease both' }}>
+                        <span style={{ color: '#00205B' }}>K-LYNX</span>
+                        <br />
+                        <span style={{ background: 'linear-gradient(110deg, #00338D 0%, #0091DA 60%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Risk Radar</span>
                     </h1>
 
-                    <p style={{ color: 'rgba(180,204,230,0.55)', fontSize: 15, lineHeight: 1.82, maxWidth: 460, marginBottom: 38, fontWeight: 300, animation: 'fadeUp 0.7s 0.16s ease both' }}>
-                        Transform global risk signals into prioritised, actionable intelligence — tailored to your enterprise portfolio in real time.
+                    {/* Subtitle */}
+                    <p style={{ color: '#475569', fontSize: 17, lineHeight: 1.82, maxWidth: 500, marginBottom: 44, fontWeight: 300, fontFamily: "'Sora',sans-serif", animation: 'fadeUp 0.6s 0.16s ease both' }}>
+                        AI-powered interconnected risk intelligence transforming global signals into
+                        prioritised, actionable foresight for enterprise decision-making.
                     </p>
 
-                    <div style={{ display: 'flex', gap: 11, animation: 'fadeUp 0.7s 0.24s ease both' }}>
-                        <button className="nb nbp" style={{ fontSize: 13, padding: '11px 26px' }} onClick={() => nav('/signin')}>Sign In →</button>
-                        <button className="nb nbg" style={{ fontSize: 13, padding: '11px 26px' }}>Request Demo</button>
+                    {/* CTAs */}
+                    <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', animation: 'fadeUp 0.6s 0.24s ease both' }}>
+                        <button onClick={() => nav('/global-risk-radar')} style={{ background: '#00338D', color: '#fff', border: 'none', borderRadius: 8, padding: '14px 32px', fontSize: 15, fontWeight: 700, fontFamily: "'Rajdhani',sans-serif", cursor: 'pointer', boxShadow: '0 4px 18px rgba(0,51,141,0.32)', transition: 'all 0.22s', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}
+                            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#002870'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)' }}
+                            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#00338D'; (e.currentTarget as HTMLElement).style.transform = 'translateY(0)' }}>
+                            Explore Platform →
+                        </button>
+                        <button onClick={() => nav('/signin')} style={{ background: '#fff', color: '#00338D', border: '1.5px solid #00338D', borderRadius: 8, padding: '13px 32px', fontSize: 15, fontWeight: 700, fontFamily: "'Rajdhani',sans-serif", cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,51,141,0.1)', transition: 'all 0.22s', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}
+                            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#EBF4FD'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)' }}
+                            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#fff'; (e.currentTarget as HTMLElement).style.transform = 'translateY(0)' }}>
+                            Sign In
+                        </button>
                     </div>
 
-                    <div style={{ marginTop: 44, display: 'flex', alignItems: 'center', gap: 9, animation: 'fadeUp 0.7s 0.32s ease both' }}>
-                        <div style={{ width: 20, height: 1, background: 'rgba(0,163,224,0.25)' }} />
-                        <span style={{ fontSize: 10, color: 'rgba(140,170,200,0.35)', letterSpacing: '0.05em', fontFamily: "'JetBrains Mono',monospace" }}>Trusted across 40+ enterprise deployments</span>
+                    {/* Stats inline — no "trusted" line */}
+                    <div style={{ marginTop: 52, display: 'flex', alignItems: 'center', gap: 28, animation: 'fadeUp 0.6s 0.32s ease both', flexWrap: 'wrap' }}>
+                        {[['70+', 'Events'], ['14', 'Domains'], ['Live', 'Feed'], ['40+', 'Clients']].map(([v, l], i, arr) => (
+                            <>
+                                <div key={v} style={{ textAlign: 'center' as const }}>
+                                    <div style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 26, fontWeight: 700, color: '#00338D', lineHeight: 1 }}>{v}</div>
+                                    <div style={{ fontSize: 9, color: '#94A3B8', marginTop: 3, letterSpacing: '0.1em', textTransform: 'uppercase' as const, fontFamily: "'JetBrains Mono',monospace" }}>{l}</div>
+                                </div>
+                                {i < arr.length - 1 && <div key={`d${i}`} style={{ width: 1, height: 28, background: '#E2E8F0' }} />}
+                            </>
+                        ))}
                     </div>
                 </div>
             </section>
 
-            {/* Stats ribbon */}
-            <section style={{ background: 'rgba(0,32,91,0.18)', borderTop: '1px solid rgba(0,94,184,0.15)', borderBottom: '1px solid rgba(0,94,184,0.15)', padding: '32px 56px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', flexWrap: 'wrap', gap: 24 }}>
-                    {[['70+', 'Risk Events'], ['14', 'Structural Domains'], ['0.453', 'Avg Severity'], ['Live', 'Signal Updates'], ['3', 'Business Themes']].map(([v, l], i, arr) => (
-                        <>
-                            <div key={v} style={{ textAlign: 'center' }}>
-                                <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 32, fontWeight: 700, color: '#E2EBF6', lineHeight: 1 }}>{v}</div>
-                                <div style={{ fontSize: 10, color: 'rgba(140,170,200,0.4)', marginTop: 5, letterSpacing: '0.1em', textTransform: 'uppercase' as const, fontFamily: "'JetBrains Mono',monospace" }}>{l}</div>
+            {/* ── ABOUT THE PROJECT ── */}
+            <section style={{ background: '#fff', borderTop: '1px solid #E8EDF5', borderBottom: '1px solid #E8EDF5', padding: '48px 56px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+                <div style={{ maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center' }}>
+                    <div>
+                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 10 }}>About K-LYNX</div>
+                        <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 28, fontWeight: 700, color: '#00205B', letterSpacing: '0.04em', textTransform: 'uppercase' as const, marginBottom: 14 }}>Interconnected Risk Intelligence</h2>
+                        <p style={{ color: '#64748B', fontSize: 14, lineHeight: 1.82, fontFamily: "'Sora',sans-serif" }}>
+                            K-LYNX is KPMG's AI-powered risk intelligence platform that ingests global news signals via LexisNexis, maps them to structured risk taxonomies using embedding-based matching, and surfaces the risks that matter most — dynamically ranked by real-time velocity.
+                        </p>
+                        <p style={{ color: '#64748B', fontSize: 14, lineHeight: 1.82, fontFamily: "'Sora',sans-serif", marginTop: 12 }}>
+                            From sector-level radar views to enterprise risk registers with watch lists and emerging signal detection — K-LYNX turns noise into actionable foresight.
+                        </p>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                        {[
+                            { icon: '🌐', label: 'Global Coverage', desc: 'LexisNexis news ingestion across 10,000+ sources' },
+                            { icon: '🤖', label: 'AI-Powered', desc: 'Embedding-based risk matching with minimal LLM' },
+                            { icon: '📊', label: 'Dynamic Ranking', desc: 'Top 10 risks rotate by live news velocity' },
+                            { icon: '⚠', label: 'Emerging Signals', desc: 'Detects unmatched articles indicating new risks' },
+                        ].map(item => (
+                            <div key={item.label} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '16px 14px' }}>
+                                <div style={{ fontSize: 20, marginBottom: 8 }}>{item.icon}</div>
+                                <div style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 14, fontWeight: 700, color: '#00205B', letterSpacing: '0.04em', textTransform: 'uppercase' as const, marginBottom: 4 }}>{item.label}</div>
+                                <div style={{ fontSize: 11, color: '#94A3B8', lineHeight: 1.5, fontFamily: "'Sora',sans-serif" }}>{item.desc}</div>
                             </div>
-                            {i < arr.length - 1 && <div key={`d${i}`} style={{ width: 1, height: 32, background: 'rgba(0,94,184,0.18)' }} />}
-                        </>
-                    ))}
+                        ))}
+                    </div>
                 </div>
             </section>
 
-            {/* Features */}
-            <section style={{ padding: '88px 56px', background: '#0B1626' }}>
-                <div style={{ textAlign: 'center', marginBottom: 56 }}>
-                    <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.14em', color: '#00A3E0', textTransform: 'uppercase' as const, marginBottom: 11 }}>Platform Capabilities</div>
-                    <h2 style={{ fontFamily: "'Sora',sans-serif", fontSize: 'clamp(24px,3.5vw,40px)', fontWeight: 700, letterSpacing: '-0.025em', color: '#E2EBF6', marginBottom: 12 }}>Intelligence at every layer</h2>
-                    <p style={{ color: 'rgba(140,170,200,0.5)', maxWidth: 440, margin: '0 auto', fontSize: 13, lineHeight: 1.82, fontWeight: 300 }}>From macro signals to client-specific exposure — K-LYNX connects the dots.</p>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(270px,1fr))', gap: 18, maxWidth: 1040, margin: '0 auto' }}>
-                    {[
-                        { icon: '⚡', title: 'Real-Life Interconnected Risk', desc: 'Live ingestion across 10,000+ global sources — mapped to your business context with AI precision.' },
-                        { icon: '◎', title: 'Dynamic Risk Assessment', desc: 'AI-scored events across 14 structural domains, refreshed continuously as geopolitical landscapes shift.' },
-                        { icon: '◈', title: 'Client-Specific Radar', desc: 'Upload a transcript and watch the engine surface which global events impact your operations and finance.' },
-                    ].map((f, i) => <FCard key={i} {...f} i={i} />)}
-                </div>
-                <div style={{ textAlign: 'center', marginTop: 56 }}>
-                    <button className="nb nbp" style={{ fontSize: 13, padding: '12px 32px' }} onClick={() => nav('/signin')}>Access Dashboard →</button>
-                    <div style={{ marginTop: 10, fontSize: 10, color: 'rgba(140,170,200,0.3)', fontFamily: "'JetBrains Mono',monospace" }}>No setup required · Enterprise SSO supported</div>
+            {/* ── FEATURES ── */}
+            <section style={{ padding: '90px 56px', background: '#F8FAFC' }}>
+                <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+                    <div style={{ marginBottom: 56 }}>
+                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 12 }}>Platform Capabilities</div>
+                        <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 'clamp(28px,4vw,46px)', fontWeight: 700, color: '#00205B', letterSpacing: '0.04em', textTransform: 'uppercase' as const, marginBottom: 14 }}>Intelligence at every layer</h2>
+                        <p style={{ color: '#64748B', maxWidth: 500, fontSize: 15, lineHeight: 1.78, fontWeight: 300, fontFamily: "'Sora',sans-serif" }}>From macro geopolitical signals to client-specific exposure — K-LYNX connects the dots.</p>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 18 }}>
+                        {[
+                            { icon: '⚡', title: 'Real-Life Interconnected Risk', accent: '#005EB8', delay: 0.00, desc: 'Signal ingestion across 10,000+ global sources mapped to your portfolio in real time.' },
+                            { icon: '◎', title: 'Dynamic Risk Assessment', accent: '#0091DA', delay: 0.08, desc: 'Events scored across 14 structural domains, refreshed as geopolitical landscapes shift.' },
+                            { icon: '◈', title: 'Client-Specific Risk Radar', accent: '#00338D', delay: 0.16, desc: 'Upload a transcript — the engine maps global events to your operations and finance instantly.' },
+                            { icon: '▤', title: 'Enterprise Risk Management', accent: '#005EB8', delay: 0.24, desc: 'Centralised risk register, heat maps, board-ready reporting, and control testing.' },
+                            { icon: '◉', title: 'Dynamic Risk Assessment Engine', accent: '#C05621', delay: 0.32, desc: 'Adaptive AI thresholds, real-time trigger alerts, and 90-day probabilistic forecast.' },
+                            { icon: '📁', title: 'Asset Registry', accent: '#276749', delay: 0.40, desc: 'Complete enterprise asset inventory mapped to live risk exposure and audit trail.' },
+                        ].map((f, i) => <FeatureCard key={i} {...f} />)}
+                    </div>
+                    <div style={{ marginTop: 60, display: 'flex', alignItems: 'center', gap: 14 }}>
+                        <button onClick={() => nav('/global-risk-radar')} style={{ background: '#00338D', color: '#fff', border: 'none', borderRadius: 8, padding: '14px 40px', fontSize: 15, fontWeight: 700, fontFamily: "'Rajdhani',sans-serif", cursor: 'pointer', boxShadow: '0 4px 18px rgba(0,51,141,0.3)', transition: 'all 0.22s', letterSpacing: '0.08em', textTransform: 'uppercase' as const }}
+                            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#002870'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)' }}
+                            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#00338D'; (e.currentTarget as HTMLElement).style.transform = 'translateY(0)' }}>
+                            Access Free Platform →
+                        </button>
+                        <span style={{ fontSize: 12, color: '#94A3B8', fontFamily: "'JetBrains Mono',monospace" }}>Global Risk Radar & Sector Risk Radar — free · no sign-in required</span>
+                    </div>
                 </div>
             </section>
 
-            {/* Footer */}
-            <footer style={{ padding: '22px 40px', borderTop: '1px solid rgba(0,94,184,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#07101E' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <div style={{ background: '#005EB8', color: '#fff', fontFamily: "'JetBrains Mono',monospace", fontSize: 8, padding: '2px 6px', borderRadius: 3, letterSpacing: 2 }}>KPMG</div>
-                    <span style={{ fontSize: 11, color: 'rgba(140,170,200,0.3)', letterSpacing: '0.05em' }}>K-LYNX Risk Intelligence Radar</span>
+            {/* ── MODULES ── */}
+            <section style={{ padding: '68px 56px', background: '#fff' }}>
+                <div style={{ maxWidth: 1040, margin: '0 auto' }}>
+                    <div style={{ marginBottom: 40 }}>
+                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 10 }}>Platform Modules</div>
+                        <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 32, fontWeight: 700, color: '#00205B', letterSpacing: '0.06em', textTransform: 'uppercase' as const }}>Jump to any module</h2>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: 12 }}>
+                        {[
+                            { label: 'Global Risk Radar', path: '/global-risk-radar', tag: 'Free', accent: '#00338D', id: 'Global_Risk_Radar' },
+                            { label: 'Sector Risk Radar', path: '/sector-risk-radar', tag: 'Free', accent: '#0091DA', id: 'Sector_Risk_Radar' },
+                            { label: 'ERM', path: '/erm', tag: 'Pro', accent: '#00338D', id: 'Enterprise Risk Management' },
+                            { label: 'DRA', path: '/dra', tag: 'Pro', accent: '#00338D', id: 'Dynamic Risk Assessment' },
+                            { label: 'Asset Registry', path: '/asset-registry', tag: 'Pro', accent: '#00338D', id: 'Enterprise Asset Registry' },
+                        ].map(m => <ModuleTile key={m.path} {...m} nav={nav} />)}
+                    </div>
                 </div>
-                <div style={{ fontSize: 10, color: 'rgba(140,170,200,0.25)' }}>© 2026 KPMG. Confidential.</div>
+            </section>
+
+            {/* ── FOOTER ── */}
+            <footer style={{ padding: '28px 56px', background: '#00205B', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <img src="/kpmg-logo.png" alt="KPMG" style={{ height: 28, filter: 'brightness(0) invert(1)', opacity: 0.65 }} />
+                    <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.2)' }} />
+                    <span style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 15, fontWeight: 700, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.2em' }}>K-LYNX</span>
+                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', fontFamily: "'Sora',sans-serif" }}>Risk Intelligence Radar</span>
+                </div>
+                <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontFamily: "'Sora',sans-serif" }}>© 2026 KPMG. Confidential.</span>
+                    <button onClick={() => nav('/signin')} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 7, padding: '5px 14px', color: 'rgba(255,255,255,0.5)', fontSize: 12, cursor: 'pointer', fontFamily: "'Rajdhani',sans-serif", transition: 'all 0.2s', letterSpacing: '0.06em' }}
+                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.55)'; (e.currentTarget as HTMLElement).style.color = '#fff' }}
+                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.22)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.5)' }}>
+                        Sign In →
+                    </button>
+                </div>
             </footer>
         </>
     )
