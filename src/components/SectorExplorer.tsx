@@ -4,12 +4,26 @@ import {
   ResponsiveContainer, Tooltip, Legend,
 } from "recharts"
 import {
+  Landmark, Cpu, FlaskConical, Car, Clapperboard, RadioTower,
+} from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+import {
   sectors,
   type Sector, type SectorRisk, type DroppedRisk, type EmergingSignal,
 } from "../data/sectorData"
 
+/* ─── sector icon map ─── */
+const sectorIcons: Record<string, LucideIcon> = {
+  bfsi: Landmark,
+  technology: Cpu,
+  pharma: FlaskConical,
+  automotive: Car,
+  media: Clapperboard,
+  telecom: RadioTower,
+}
+
 /* ─── helpers ─── */
-const velIcon = (v: string) => v === "high" ? "⚡" : v === "medium" ? "📅" : "🐢"
+const velIcon = (v: string) => v === "high" ? "▲" : v === "medium" ? "●" : "▽"
 
 const trend = (curr: number, prev: number) => {
   const diff = curr - prev
@@ -58,10 +72,9 @@ function SectorTile({ sector, onClick }: { sector: Sector; onClick: () => void }
           background: sector.color, color: "#fff",
           width: 36, height: 36, borderRadius: 8,
           display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
-          letterSpacing: "0.06em", flexShrink: 0,
+          flexShrink: 0,
         }}>
-          {sector.icon}
+          {(() => { const Icon = sectorIcons[sector.id]; return Icon ? <Icon size={18} strokeWidth={2} /> : null })()}
         </span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>{sector.name}</div>
@@ -222,10 +235,9 @@ function SectorDetail({ sector, onBack }: { sector: Sector; onBack: () => void }
           background: sector.color, color: "#fff",
           width: 42, height: 42, borderRadius: 10,
           display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 10, fontWeight: 700, fontFamily: "var(--mono)",
-          letterSpacing: "0.06em", flexShrink: 0,
+          flexShrink: 0,
         }}>
-          {sector.icon}
+          {(() => { const Icon = sectorIcons[sector.id]; return Icon ? <Icon size={22} strokeWidth={2} /> : null })()}
         </span>
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: "var(--text)" }}>
