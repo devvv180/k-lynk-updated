@@ -4,13 +4,12 @@ import {
   ResponsiveContainer, Tooltip, Legend,
 } from "recharts"
 import {
-  sectors, driverColors,
+  sectors,
   type Sector, type SectorRisk, type DroppedRisk, type EmergingSignal,
 } from "../data/sectorData"
 
 /* ─── helpers ─── */
 const velIcon = (v: string) => v === "high" ? "⚡" : v === "medium" ? "📅" : "🐢"
-const velColor = (v: string) => v === "high" ? "#C53030" : v === "medium" ? "#B7791F" : "#276749"
 
 const trend = (curr: number, prev: number) => {
   const diff = curr - prev
@@ -28,8 +27,8 @@ const monoLabel: React.CSSProperties = {
   fontSize: 9, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase" as const,
   color: "var(--k-light)", fontFamily: "var(--mono)",
 }
-const driverBadge = (code: string): React.CSSProperties => ({
-  background: `${driverColors[code] || "#718096"}15`, color: driverColors[code] || "#718096",
+const driverBadge = (_code: string): React.CSSProperties => ({
+  background: "#F1F5F9", color: "#475569",
   padding: "1px 6px", borderRadius: 4, fontSize: 9,
   fontFamily: "var(--mono)", fontWeight: 600,
 })
@@ -55,7 +54,15 @@ function SectorTile({ sector, onClick }: { sector: Sector; onClick: () => void }
       <div style={{ position: "absolute", top: 0, left: "20%", right: "20%", height: 2, background: `linear-gradient(90deg, transparent, ${sector.color}40, transparent)` }} />
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-        <span style={{ fontSize: 28 }}>{sector.icon}</span>
+        <span style={{
+          background: sector.color, color: "#fff",
+          width: 36, height: 36, borderRadius: 8,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
+          letterSpacing: "0.06em", flexShrink: 0,
+        }}>
+          {sector.icon}
+        </span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>{sector.name}</div>
           <div style={{ fontSize: 10, color: "var(--text-3)", fontFamily: "var(--mono)" }}>
@@ -69,7 +76,7 @@ function SectorTile({ sector, onClick }: { sector: Sector; onClick: () => void }
       </div>
 
       {newCount > 0 && (
-        <div style={{ marginBottom: 10, display: "inline-flex", alignItems: "center", gap: 4, background: "#FFF5F5", border: "1px solid #FED7D7", borderRadius: 20, padding: "2px 8px", fontSize: 9, fontWeight: 600, color: "#C53030", fontFamily: "var(--mono)" }}>
+        <div style={{ marginBottom: 10, display: "inline-flex", alignItems: "center", gap: 4, background: "#F1F5F9", border: "1px solid #E2E8F0", borderRadius: 20, padding: "2px 8px", fontSize: 9, fontWeight: 600, color: "#64748B", fontFamily: "var(--mono)" }}>
           ⚡ {newCount} NEW RISK{newCount > 1 ? "S" : ""} IN TOP 10
         </div>
       )}
@@ -79,14 +86,14 @@ function SectorTile({ sector, onClick }: { sector: Sector; onClick: () => void }
           <div key={r.risk_id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
             <span style={driverBadge(r.driver_code)}>{r.driver_code}</span>
             <span style={{ color: "var(--text-2)", flex: 1 }}>{r.risk_name}</span>
-            {r.is_new && <span style={{ fontSize: 8, color: "#C53030", fontWeight: 700, fontFamily: "var(--mono)" }}>NEW</span>}
-            <span style={{ color: velColor(r.velocity), fontSize: 10 }}>{velIcon(r.velocity)}</span>
+            {r.is_new && <span style={{ fontSize: 8, color: "#94A3B8", fontWeight: 700, fontFamily: "var(--mono)" }}>NEW</span>}
+            <span style={{ color: "#94A3B8", fontSize: 10 }}>{velIcon(r.velocity)}</span>
           </div>
         ))}
       </div>
 
       {sector.emerging_signals.length > 0 && (
-        <div style={{ marginTop: 10, fontSize: 10, color: "#B7791F", fontFamily: "var(--mono)" }}>
+        <div style={{ marginTop: 10, fontSize: 10, color: "#94A3B8", fontFamily: "var(--mono)" }}>
           ⚠ {sector.emerging_signals.length} emerging signal{sector.emerging_signals.length > 1 ? "s" : ""} detected
         </div>
       )}
@@ -121,7 +128,7 @@ function RiskCard({ risk }: { risk: SectorRisk }) {
           </div>
           <div style={{ display: "flex", gap: 6, marginTop: 3 }}>
             <span style={driverBadge(risk.driver_code)}>{risk.driver_code}</span>
-            <span style={{ background: `${velColor(risk.velocity)}12`, color: velColor(risk.velocity), padding: "1px 6px", borderRadius: 4, fontSize: 9, fontFamily: "var(--mono)", fontWeight: 600 }}>
+            <span style={{ background: "#F1F5F9", color: "#64748B", padding: "1px 6px", borderRadius: 4, fontSize: 9, fontFamily: "var(--mono)", fontWeight: 600 }}>
               {velIcon(risk.velocity)} {risk.velocity.toUpperCase()}
             </span>
           </div>
@@ -134,8 +141,8 @@ function RiskCard({ risk }: { risk: SectorRisk }) {
         </div>
       </div>
 
-      <div style={{ background: "var(--bg)", borderRadius: 4, height: 4, marginBottom: 10 }}>
-        <div style={{ height: 4, borderRadius: 4, width: `${risk.current_score * 100}%`, background: `linear-gradient(90deg, ${driverColors[risk.driver_code]}80, ${driverColors[risk.driver_code]})`, transition: "width 0.5s ease" }} />
+      <div style={{ background: "var(--bg)", borderRadius: 4, height: 3, marginBottom: 10 }}>
+        <div style={{ height: 3, borderRadius: 4, width: `${risk.current_score * 100}%`, background: "var(--k-medium)", opacity: 0.55, transition: "width 0.5s ease" }} />
       </div>
 
       <button onClick={() => setExpanded(!expanded)} style={{ background: "none", border: "none", color: "var(--k-blue)", fontSize: 11, cursor: "pointer", padding: 0, fontFamily: "var(--font)" }}>
@@ -211,7 +218,15 @@ function SectorDetail({ sector, onBack }: { sector: Sector; onBack: () => void }
       </button>
 
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 8 }}>
-        <span style={{ fontSize: 36 }}>{sector.icon}</span>
+        <span style={{
+          background: sector.color, color: "#fff",
+          width: 42, height: 42, borderRadius: 10,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 10, fontWeight: 700, fontFamily: "var(--mono)",
+          letterSpacing: "0.06em", flexShrink: 0,
+        }}>
+          {sector.icon}
+        </span>
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: "var(--text)" }}>
             {sector.name} Risk Radar

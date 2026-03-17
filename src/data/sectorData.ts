@@ -42,7 +42,7 @@ export const sectors: Sector[] = [
   {
     id: "bfsi",
     name: "BFSI",
-    icon: "🏦",
+    icon: "BFSI",
     color: "#00338D",
     total_catalog_size: 62,
     narrative:
@@ -160,7 +160,7 @@ export const sectors: Sector[] = [
   {
     id: "technology",
     name: "Technology",
-    icon: "💻",
+    icon: "TEC",
     color: "#005EB8",
     total_catalog_size: 58,
     narrative:
@@ -272,7 +272,7 @@ export const sectors: Sector[] = [
   {
     id: "pharma",
     name: "Pharma",
-    icon: "💊",
+    icon: "PHA",
     color: "#0091DA",
     total_catalog_size: 54,
     narrative:
@@ -300,7 +300,7 @@ export const sectors: Sector[] = [
   {
     id: "automotive",
     name: "Automotive",
-    icon: "🚗",
+    icon: "AUTO",
     color: "#00338D",
     total_catalog_size: 51,
     narrative:
@@ -327,7 +327,7 @@ export const sectors: Sector[] = [
   {
     id: "media",
     name: "Media",
-    icon: "🎬",
+    icon: "MED",
     color: "#005EB8",
     total_catalog_size: 48,
     narrative:
@@ -354,7 +354,7 @@ export const sectors: Sector[] = [
   {
     id: "telecom",
     name: "Telecom",
-    icon: "📡",
+    icon: "TEL",
     color: "#0091DA",
     total_catalog_size: 55,
     narrative:
