@@ -77,17 +77,27 @@ function CapabilityCard({ Icon, title, desc }: { Icon: LucideIcon; title: string
     const [hov, setHov] = useState(false)
     return (
         <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} style={{
-            background: '#fff', border: `1px solid ${hov ? '#00338D30' : '#E2E8F0'}`,
-            borderRadius: 12, padding: '28px 24px',
-            boxShadow: hov ? '0 8px 28px rgba(0,0,0,0.07)' : '0 1px 4px rgba(0,0,0,0.04)',
-            transform: hov ? 'translateY(-3px)' : 'translateY(0)',
-            transition: 'all 0.25s ease', cursor: 'default',
+            background: '#fff', border: '1px solid #E8EDF5',
+            borderRadius: 16, padding: '32px 28px',
+            boxShadow: hov ? '0 12px 40px rgba(0,51,141,0.12)' : '0 2px 8px rgba(0,0,0,0.04)',
+            transform: hov ? 'translateY(-4px)' : 'translateY(0)',
+            transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)', cursor: 'default',
+            position: 'relative',
+            overflow: 'hidden',
         }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: '#00338D', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-                <Icon size={20} strokeWidth={1.8} />
+            {/* Gradient accent line */}
+            <div style={{
+                position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+                background: 'linear-gradient(90deg, #00338D 0%, #005EB8 100%)',
+                opacity: hov ? 1 : 0.3,
+                transition: 'opacity 0.3s ease',
+            }} />
+            
+            <div style={{ width: 48, height: 48, borderRadius: 12, background: 'linear-gradient(135deg, #00338D 0%, #005EB8 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+                <Icon size={24} strokeWidth={1.5} />
             </div>
-            <h3 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 18, fontWeight: 700, color: '#00205B', marginBottom: 10, letterSpacing: '0.02em', textTransform: 'uppercase' as const }}>{title}</h3>
-            <p style={{ color: '#64748B', lineHeight: 1.72, fontSize: 13, fontFamily: "'Sora',sans-serif" }}>{desc}</p>
+            <h3 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 16, fontWeight: 700, color: '#00205B', marginBottom: 12, letterSpacing: '0.03em', textTransform: 'uppercase' as const, lineHeight: 1.3 }}>{title}</h3>
+            <p style={{ color: '#64748B', lineHeight: 1.65, fontSize: 13, fontFamily: "'Sora',sans-serif", margin: 0 }}>{desc}</p>
         </div>
     )
 }
@@ -140,7 +150,7 @@ export default function LandingPage() {
                     </h1>
 
                     {/* Subtitle */}
-                    <p style={{ color: '#475569', fontSize: 17, lineHeight: 1.82, maxWidth: 500, marginBottom: 44, fontWeight: 300, fontFamily: "'Sora',sans-serif", animation: 'fadeUp 0.6s 0.16s ease both' }}>
+                    <p style={{ color: '#475569', fontSize: 17, lineHeight: 1.82, maxWidth: 500, marginBottom: 44, fontWeight: 300, fontFamily: "'Sora',sans-serif", animation: 'fadeUp 0.6s 0.16s ease both', textAlign: 'justify' }}>
                         AI-powered interconnected risk intelligence — ingesting global signals via LexisNexis
                         and transforming them into prioritised, actionable foresight for enterprise decision-making.
                     </p>
@@ -186,11 +196,8 @@ export default function LandingPage() {
                     <div>
                         <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 10 }}>About K-LYNX</div>
                         <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 28, fontWeight: 700, color: '#00205B', letterSpacing: '0.04em', textTransform: 'uppercase' as const, marginBottom: 14 }}>Interconnected Risk Intelligence</h2>
-                        <p style={{ color: '#64748B', fontSize: 14, lineHeight: 1.82, fontFamily: "'Sora',sans-serif" }}>
-                            K-LYNX is KPMG's AI-powered risk intelligence platform that ingests global news signals via LexisNexis, maps them to structured risk taxonomies using embedding-based matching, and surfaces the risks that matter most — dynamically ranked by real-time velocity.
-                        </p>
-                        <p style={{ color: '#64748B', fontSize: 14, lineHeight: 1.82, fontFamily: "'Sora',sans-serif", marginTop: 12 }}>
-                            From sector-level radar views to enterprise risk registers with watch lists and emerging signal detection — K-LYNX turns noise into actionable foresight.
+                        <p style={{ color: '#64748B', fontSize: 14, lineHeight: 1.82, fontFamily: "'Sora',sans-serif", textAlign: 'justify' }}>
+                            Traditional risk assessment treats risks in isolation. In reality, all risks are interconnected. K-LYNX reveals how risks amplify each other across your enterprise — turning siloed thinking into systemic insight. Every risk is scored not just on severity, but on how it cascades through supply chains, markets, and regulatory landscapes.
                         </p>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
@@ -213,16 +220,16 @@ export default function LandingPage() {
             </section>
 
             {/* ── CAPABILITIES ── */}
-            <section style={{ padding: '80px 56px', background: '#F8FAFC' }}>
+            <section style={{ padding: '96px 56px', background: '#FFFFFF', borderTop: '1px solid #E8EDF5' }}>
                 <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-                    <div style={{ marginBottom: 48, maxWidth: 560 }}>
-                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 12 }}>What K-LYNX Does</div>
-                        <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 'clamp(28px,4vw,42px)', fontWeight: 700, color: '#00205B', letterSpacing: '0.04em', textTransform: 'uppercase' as const, marginBottom: 14 }}>Intelligence at every layer</h2>
-                        <p style={{ color: '#64748B', fontSize: 15, lineHeight: 1.78, fontWeight: 300, fontFamily: "'Sora',sans-serif" }}>From macro geopolitical signals to client-specific exposure — K-LYNX connects the dots across the entire risk landscape.</p>
+                    <div style={{ marginBottom: 56, maxWidth: 620 }}>
+                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: '0.16em', color: '#0091DA', textTransform: 'uppercase' as const, marginBottom: 14, fontWeight: 600 }}>Platform Capabilities</div>
+                        <h2 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 'clamp(32px,5vw,48px)', fontWeight: 700, color: '#00205B', letterSpacing: '0.02em', marginBottom: 18, lineHeight: 1.15 }}>Intelligence at Every Layer</h2>
+                        <p style={{ color: '#64748B', fontSize: 15, lineHeight: 1.8, fontWeight: 400, fontFamily: "'Sora',sans-serif", margin: 0 }}>From breaking news to board-ready insights in hours, not weeks. K-LYNX turns information overload into strategic clarity.</p>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 24 }}>
                         <CapabilityCard Icon={Globe} title="Real-Time Risk Intelligence" desc="Continuous ingestion of global news signals, scored and mapped to structured risk taxonomies across 6 sectors and 14 structural domains." />
-                        <CapabilityCard Icon={BrainCircuit} title="AI-Powered Analysis" desc="Sentence-transformer embeddings match articles to risks via semantic similarity. LLM resolves ambiguous cases only — keeping costs near zero." />
+                        <CapabilityCard Icon={BrainCircuit} title="AI-Powered Analysis" desc="Intelligent systems automatically connect global events to enterprise risks. Continuous learning from market signals ensures your risk register stays ahead of emerging threats." />
                         <CapabilityCard Icon={TrendingUp} title="Sector-Specific Insights" desc="Each sector has a dynamic Top 10 risk radar that rotates based on live news velocity. Risks rise and fall as the world changes." />
                         <CapabilityCard Icon={Radar} title="Enterprise-Grade Governance" desc="Governed risk registers with audit trails, Watch List alerts for emerging threats, and client-specific profiling that personalises every score." />
                     </div>
