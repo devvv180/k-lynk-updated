@@ -108,31 +108,17 @@ export default function MainLayout() {
                     minHeight: 72,
                 }}>
                     {!collapsed && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                            {/* KPMG logo block */}
-                            <div style={{
-                                width: 36, height: 36, borderRadius: 8,
-                                background: '#00338D',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                flexShrink: 0,
-                                boxShadow: '0 2px 8px rgba(0,51,141,0.3)',
-                            }}>
-                                <span style={{ color: '#fff', fontFamily: "'JetBrains Mono',monospace", fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>KPMG</span>
-                            </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <img src="/KPMG.svg" alt="KPMG" style={{ height: 24, width: 'auto', flexShrink: 0 }} />
+                            <div style={{ width: 1, height: 28, background: '#E2E8F0', flexShrink: 0 }} />
                             <div>
-                                <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 16, fontWeight: 700, color: '#00205B', letterSpacing: 2, lineHeight: 1.1 }}>K-LYNX</div>
+                                <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 15, fontWeight: 700, color: '#00205B', letterSpacing: 2, lineHeight: 1.1 }}>K-LYNX</div>
                                 <div style={{ fontSize: 8, color: '#8A96A8', letterSpacing: 2.5, fontFamily: "'JetBrains Mono',monospace" }}>RISK INTELLIGENCE</div>
                             </div>
                         </div>
                     )}
                     {collapsed && (
-                        <div style={{
-                            width: 32, height: 32, borderRadius: 7,
-                            background: '#00338D',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                            <span style={{ color: '#fff', fontSize: 8, fontWeight: 700, fontFamily: "'JetBrains Mono',monospace" }}>K</span>
-                        </div>
+                        <img src="/KPMG.svg" alt="KPMG" style={{ height: 18, width: 'auto' }} />
                     )}
                     {!collapsed && (
                         <button onClick={() => setCollapsed(true)} style={{

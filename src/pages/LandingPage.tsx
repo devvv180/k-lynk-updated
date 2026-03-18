@@ -119,7 +119,7 @@ export default function LandingPage() {
                 <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '50%', zIndex: 0, pointerEvents: 'none', backgroundImage: 'radial-gradient(circle, rgba(0,94,184,0.08) 1px, transparent 1px)', backgroundSize: '36px 36px', opacity: 0.5 }} />
                 <MorphingGraph />
 
-                <div style={{ position: 'relative', zIndex: 10, padding: '110px 56px 80px', maxWidth: '52%' }}>
+                <div style={{ position: 'relative', zIndex: 10, padding: '70px 56px 80px', maxWidth: '52%' }}>
                     {/* Logo */}
                     <div style={{ marginBottom: 32, animation: 'fadeUp 0.5s ease both' }}>
                         <img src="/KPMG.svg" alt="KPMG" style={{ height: 30, width: 'auto' }} />
@@ -232,7 +232,7 @@ export default function LandingPage() {
             {/* ── FOOTER ── */}
             <footer style={{ padding: '28px 56px', background: '#00205B', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <img src="/kpmg-logo.png" alt="KPMG" style={{ height: 28, filter: 'brightness(0) invert(1)', opacity: 0.65 }} />
+                    <img src="/KPMG.svg" alt="KPMG" style={{ height: 22, width: 'auto', filter: 'brightness(0) invert(1)', opacity: 0.65 }} />
                     <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.2)' }} />
                     <span style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 15, fontWeight: 700, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.2em' }}>K-LYNX</span>
                     <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', fontFamily: "'Sora',sans-serif" }}>Risk Intelligence Radar</span>
