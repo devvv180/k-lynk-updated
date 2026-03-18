@@ -61,7 +61,7 @@ export default function ERM() {
           <button
             onClick={() => setMode('questionnaire')}
             style={{
-              background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14,
+              background: 'var(--bg-white)', border: '1px solid #E2E8F0', borderRadius: 14,
               padding: '32px 28px', textAlign: 'left', cursor: 'pointer',
               boxShadow: '0 2px 12px rgba(0,0,0,0.05)', transition: 'all .2s',
               display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'space-between'
@@ -91,7 +91,7 @@ export default function ERM() {
           <button
             onClick={() => setMode('transcript')}
             style={{
-              background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14,
+              background: 'var(--bg-white)', border: '1px solid #E2E8F0', borderRadius: 14,
               padding: '32px 28px', textAlign: 'left', cursor: 'pointer',
               boxShadow: '0 2px 12px rgba(0,0,0,0.05)', transition: 'all .2s',
               display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'space-between'
