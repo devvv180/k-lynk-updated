@@ -64,15 +64,15 @@ export default function ERM() {
               background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14,
               padding: '32px 28px', textAlign: 'left', cursor: 'pointer',
               boxShadow: '0 2px 12px rgba(0,0,0,0.05)', transition: 'all .2s',
-              display: 'flex', flexDirection: 'column', gap: 16
+              display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'space-between'
             }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(0,94,184,0.13)'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#005EB8'; }}
             onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 2px 12px rgba(0,0,0,0.05)'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#E2E8F0'; }}
           >
-            <div style={{ width: 52, height: 52, borderRadius: 12, background: 'linear-gradient(135deg,#005EB8,#00A3E0)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <ClipboardList size={26} color="#fff" />
-            </div>
             <div>
+              <div style={{ width: 52, height: 52, borderRadius: 12, background: 'linear-gradient(135deg,#005EB8,#00A3E0)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <ClipboardList size={26} color="#fff" />
+              </div>
               <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 17, fontWeight: 700, color: '#00205B', marginBottom: 6 }}>
                 Structured Questionnaire
               </div>
@@ -94,15 +94,15 @@ export default function ERM() {
               background: '#fff', border: '1px solid #E2E8F0', borderRadius: 14,
               padding: '32px 28px', textAlign: 'left', cursor: 'pointer',
               boxShadow: '0 2px 12px rgba(0,0,0,0.05)', transition: 'all .2s',
-              display: 'flex', flexDirection: 'column', gap: 16
+              display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'space-between'
             }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 8px 28px rgba(107,45,139,0.13)'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#6B2D8B'; }}
             onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 2px 12px rgba(0,0,0,0.05)'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#E2E8F0'; }}
           >
-            <div style={{ width: 52, height: 52, borderRadius: 12, background: 'linear-gradient(135deg,#6B2D8B,#9B59B6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <MessageSquare size={26} color="#fff" />
-            </div>
             <div>
+              <div style={{ width: 52, height: 52, borderRadius: 12, background: 'linear-gradient(135deg,#6B2D8B,#9B59B6)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <MessageSquare size={26} color="#fff" />
+              </div>
               <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 17, fontWeight: 700, color: '#00205B', marginBottom: 6 }}>
                 Conversation / Transcript
               </div>

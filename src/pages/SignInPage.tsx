@@ -56,14 +56,7 @@ export default function SignInPage() {
 
                 {/* Logo */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-                    <div style={{
-                        width: 44, height: 44, borderRadius: 11,
-                        background: 'linear-gradient(135deg, #005EB8 0%, #00A3E0 100%)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        boxShadow: '0 4px 12px rgba(0,94,184,0.3)',
-                    }}>
-                        <span style={{ color: '#fff', fontFamily: "'JetBrains Mono',monospace", fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>KPMG</span>
-                    </div>
+                    <img src="/KPMG.svg" alt="KPMG" style={{ height: 28, width: 'auto' }} />
                     <div>
                         <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 17, fontWeight: 700, color: '#00205B', letterSpacing: 2.5, lineHeight: 1.1 }}>K-LYNX</div>
                         <div style={{ fontSize: 8, color: '#A0AEC0', letterSpacing: 3, fontFamily: "'JetBrains Mono',monospace" }}>RISK INTELLIGENCE</div>
