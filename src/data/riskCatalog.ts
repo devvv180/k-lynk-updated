@@ -240,4 +240,64 @@ const generalRisks: Risk[] = [
   { id: 'GEN_088', name: 'Leadership failure impacting direction', category: 'General', description: 'Leadership failure impacting direction', sector: 'General', sectorMapping: ['Tech'] },
 ]
 
-export const riskCatalog: Risk[] = [...pharmaRisks, ...autoRisks, ...telRisks, ...bfsiRisks, ...techRisks, ...generalRisks]
+export const riskCatalog: Risk[] = [
+  ...pharmaRisks,
+  ...autoRisks,
+  ...telRisks,
+  ...bfsiRisks,
+  ...techRisks,
+  ...generalRisks,
+]
+
+// ─── Exports used by DRA components ──────────────────────────────────────────
+export const categoryColors: Record<string, string> = {
+  // Pharma
+  'R&D Risk':          '#0E7490',
+  'Regulatory Risk':   '#6B2D8B',
+  'Supply Chain Risk': '#B45309',
+  'Operational Risk':  '#005EB8',
+  'Fraud Risk':        '#DC2626',
+  'Legal Risk':        '#7C3AED',
+  'Strategic Risk':    '#00338D',
+  'Market Risk':       '#D97706',
+  'Technology Risk':   '#0284C7',
+  'Cyber Risk':        '#DC2626',
+  'Reputational Risk': '#9333EA',
+  'External Risk':     '#64748B',
+  // Automotive extras
+  'Financial Risk':    '#059669',
+  'Geopolitical Risk': '#92400E',
+  // Telecom extras
+  'Infrastructure Risk': '#1D4ED8',
+  'Performance Risk':    '#EA580C',
+  'Business Risk':       '#0F766E',
+  // BFSI extras
+  'Credit Risk':         '#BE123C',
+  'Liquidity Risk':      '#0369A1',
+  // Tech extras
+  'Infrastructure':      '#1D4ED8',
+  'Cyber':               '#DC2626',
+  'Performance':         '#EA580C',
+  'AI':                  '#7C3AED',
+  'Strategic':           '#00338D',
+  'Operational':         '#005EB8',
+  'Data':                '#0E7490',
+  'Regulatory':          '#6B2D8B',
+  'Legal':               '#7C3AED',
+  'Business':            '#0F766E',
+  'Reputational':        '#9333EA',
+  // General
+  'General':             '#475569',
+}
+
+export const impactWeights = {
+  High:   3,
+  Medium: 2,
+  Low:    1,
+} as const
+
+export const likelihoodWeights = {
+  High:   3,
+  Medium: 2,
+  Low:    1,
+} as const
