@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ClipboardList, MessageSquare, Upload, ChevronLeft, FileText, Mic, X } from 'lucide-react';
+import { ClipboardList, MessageSquare, Upload, ChevronLeft, FileText, Mic, X, Download } from 'lucide-react';
 import AssessmentTool from '../components/AssessmentTool';
+import { downloadQuestionnaire } from '../lib/questionnaireDownload';
 
 type Mode = null | 'questionnaire' | 'transcript';
 
@@ -56,7 +57,22 @@ export default function ERM() {
 
       {/* Entry cards — shown when no mode selected */}
       {!mode && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, maxWidth: 860 }}>
+        <div style={{ maxWidth: 860 }}>
+          {/* Download questionnaire banner */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg,#EBF4FD,#EEF2FF)', border: '1px solid #BEE3F8', borderRadius: 12, padding: '14px 20px', marginBottom: 20 }}>
+            <div>
+              <div style={{ fontFamily: "'Sora',sans-serif", fontSize: 13, fontWeight: 700, color: '#00205B', marginBottom: 2 }}>Download Full Questionnaire</div>
+              <div style={{ fontSize: 12, color: '#4A5568' }}>All 7 sections · 40+ questions · structured with options and scoring notes</div>
+            </div>
+            <button
+              onClick={downloadQuestionnaire}
+              style={{ display: 'flex', alignItems: 'center', gap: 7, height: 38, padding: '0 18px', background: '#005EB8', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
+            >
+              <Download size={14} /> Download Word (.docx)
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           {/* Questionnaire card */}
           <button
             onClick={() => setMode('questionnaire')}
@@ -116,6 +132,7 @@ export default function ERM() {
               ))}
             </div>
           </button>
+          </div>
         </div>
       )}
 
