@@ -6,6 +6,10 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import rawEvents from '../data/event_severity_results.json'
+import { EVENT_URLS } from '../data/eventUrls'
+import { RISK_DRILLDOWNS } from '../data/riskDrilldown'
+import type { RiskDrilldown, DrilldownEvent } from '../data/riskDrilldown'
+import RiskDrilldownModal from '../components/RiskDrilldownModal'
 import { ComposableMap, Geographies, Geography, Marker } from 'react-simple-maps'
 import { geoCentroid } from 'd3-geo'
 
@@ -24,6 +28,7 @@ type EventData = {
   lon: number | null
   geo_resolution_source?: string
   sector?: string
+  url?: string
 }
 
 type JitteredEvent = EventData & {
@@ -83,6 +88,7 @@ function parseEvents(raw: unknown[]): EventData[] {
         lon: toNum(c.lon),
         geo_resolution_source: cleanText(c.geo_resolution_source, 'Unknown'),
         sector: cleanText(c.sector, 'Cross-Sector'),
+        url: EVENT_URLS[eventId] ?? undefined,
       } as EventData
     })
     .filter((e): e is EventData => e !== null)
@@ -142,6 +148,12 @@ function GlobeTooltip({ event, x, y }: { event: EventData | null; x: number; y: 
       <div style={{ marginTop: 10, height: 5, borderRadius: 99, background: '#f3f4f6', overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${score * 100}%`, background: sColor, borderRadius: 99 }} />
       </div>
+      {event.url && (
+        <a href={event.url} target="_blank" rel="noopener noreferrer"
+          style={{ display: 'inline-block', marginTop: 10, fontSize: 11, color: '#1d4ed8', fontWeight: 600, textDecoration: 'none', pointerEvents: 'all' }}>
+          Read full article →
+        </a>
+      )}
     </div>
   )
 }
@@ -156,30 +168,6 @@ function MetricCard({ label, value, accent }: { label: string; value: number; ac
   )
 }
 
-function SeverityGauge({ value }: { value: number }) {
-  const v = clampSeverity(value)
-  const circ = 2 * Math.PI * 72
-  return (
-    <div className="grm-gauge-shell">
-      <svg width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="Average severity">
-        <defs>
-          <linearGradient id="grmGrad" x1="0%" x2="100%" y1="0%" y2="100%">
-            <stop offset="0%" stopColor="#22c55e" />
-            <stop offset="50%" stopColor="#f59e0b" />
-            <stop offset="100%" stopColor="#ef4444" />
-          </linearGradient>
-        </defs>
-        <circle cx="110" cy="110" r="72" fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="14" />
-        <circle cx="110" cy="110" r="72" fill="none" stroke="url(#grmGrad)"
-          strokeWidth="14" strokeDasharray={circ} strokeDashoffset={circ * (1 - v)}
-          transform="rotate(-90 110 110)" strokeLinecap="round" />
-        <text x="110" y="105" textAnchor="middle" fill="#111827" fontSize="34" fontWeight="700">{v.toFixed(2)}</text>
-        <text x="110" y="127" textAnchor="middle" fill="#6b7280" fontSize="12">Average Global Risk Severity</text>
-      </svg>
-      <div className={`grm-pill ${severityBadgeClass(v)}`}>{severityLabel(v)} Risk</div>
-    </div>
-  )
-}
 
 function FilterPill({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
@@ -359,16 +347,16 @@ function DensityMap({ geoEvents }: { geoEvents: EventData[] }) {
   )
 }
 const TOP10_RISKS = [
-  { title: 'Geopolitical Tensions Impacting Trade',       theme: 'Geopolitical Risk',  score: '0.90' },
-  { title: 'Inflation Surge Impacting Costs',             theme: 'Macroeconomic Risk', score: '0.89' },
-  { title: 'Interest Rate Volatility Impacting Earnings', theme: 'Financial Risk',     score: '0.88' },
-  { title: 'Economic Slowdown Impacting Demand',          theme: 'Macroeconomic Risk', score: '0.87' },
-  { title: 'Cyber Incidents Impacting Systems',           theme: 'Technology Risk',    score: '0.86' },
-  { title: 'Logistics Disruption Impacting Delivery',     theme: 'Supply Chain Risk',  score: '0.85' },
-  { title: 'Currency Depreciation Impacting Imports',     theme: 'Financial Risk',     score: '0.84' },
-  { title: 'Liquidity Constraints Impacting Obligations', theme: 'Financial Risk',     score: '0.83' },
-  { title: 'Regulatory Changes Impacting Compliance',     theme: 'Regulatory Risk',    score: '0.82' },
-  { title: 'Technological Disruption Impacting Industry', theme: 'Technology Risk',    score: '0.81' },
+  { title: 'Geopolitical Tensions Impacting Trade',       theme: 'Geopolitical Risk'  },
+  { title: 'Inflation Surge Impacting Costs',             theme: 'Macroeconomic Risk' },
+  { title: 'Interest Rate Volatility Impacting Earnings', theme: 'Financial Risk'     },
+  { title: 'Economic Slowdown Impacting Demand',          theme: 'Macroeconomic Risk' },
+  { title: 'Cyber Incidents Impacting Systems',           theme: 'Technology Risk'    },
+  { title: 'Logistics Disruption Impacting Delivery',     theme: 'Supply Chain Risk'  },
+  { title: 'Currency Depreciation Impacting Imports',     theme: 'Financial Risk'     },
+  { title: 'Liquidity Constraints Impacting Obligations', theme: 'Financial Risk'     },
+  { title: 'Regulatory Changes Impacting Compliance',     theme: 'Regulatory Risk'    },
+  { title: 'Technological Disruption Impacting Industry', theme: 'Technology Risk'    },
 ]
 
 /* ─── Globe component ─── */
@@ -462,11 +450,48 @@ export default function GlobalRiskRadar() {
   const allEvents = useMemo(() => parseEvents(rawEvents as unknown[]), [])
   const allThemes = useMemo(() => Array.from(new Set(allEvents.map(e => e.internal_theme))).sort(), [allEvents])
 
+  // Drilldown events converted to EventData for globe/map plotting
+  const drilldownGeoEvents = useMemo<JitteredEvent[]>(() => {
+    const out: JitteredEvent[] = []
+    RISK_DRILLDOWNS.forEach(risk => {
+      risk.events.forEach(de => {
+        if (de.lat == null || de.lon == null) return
+        out.push({
+          event_id: de.id,
+          headline: de.headline,
+          summary: de.summary,
+          internal_theme: risk.riskTitle,
+          severity_score: de.severity,
+          geography: de.geography,
+          lat: de.lat,
+          lon: de.lon,
+          url: de.url,
+          plotLat: de.lat,
+          plotLon: de.lon,
+        })
+      })
+    })
+    return out
+  }, [])
+
+  // Compute TOP10 scores from average severity of each risk's drilldown events, sorted desc
+  const top10WithScores = useMemo(() =>
+    TOP10_RISKS.map(risk => {
+      const dd = RISK_DRILLDOWNS.find(d => d.riskTitle === risk.title)
+      const score = dd
+        ? dd.events.reduce((s, e) => s + e.severity, 0) / dd.events.length
+        : 0.80
+      return { ...risk, score: score.toFixed(2), scoreNum: score }
+    }).sort((a, b) => b.scoreNum - a.scoreNum),
+    []
+  )
+
   const [selectedThemes, setSelectedThemes] = useState<string[]>([])
   const [cardsPerPage, setCardsPerPage] = useState(12)
   const [page, setPage] = useState(1)
   const [globeSeverity, setGlobeSeverity] = useState<'all' | 'high' | 'medium' | 'low'>('all')
   const [globeDomain, setGlobeDomain] = useState<string>('all')
+  const [drilldown, setDrilldown] = useState<{ data: RiskDrilldown; rank: number; score: string } | null>(null)
 
   const activeThemes = selectedThemes.length > 0 ? selectedThemes : allThemes
 
@@ -476,8 +501,23 @@ export default function GlobalRiskRadar() {
   )
   const geoEvents = useMemo(() => filteredEvents.filter(e => e.lat != null && e.lon != null), [filteredEvents])
   const jitteredGeoEvents = useMemo(() => addGeoJitter(geoEvents), [geoEvents])
+
+  // Merge drilldown events into globe — deduplicate by id
+  const mergedGlobeEvents = useMemo(() => {
+    const existingIds = new Set(jitteredGeoEvents.map(e => e.event_id))
+    const newDrilldown = drilldownGeoEvents.filter(e => !existingIds.has(e.event_id))
+    return [...jitteredGeoEvents, ...newDrilldown]
+  }, [jitteredGeoEvents, drilldownGeoEvents])
+
+  // All geo events for 2D maps (include drilldown events)
+  const allGeoEvents = useMemo(() => {
+    const existingIds = new Set(geoEvents.map(e => e.event_id))
+    const newDrilldown = drilldownGeoEvents.filter(e => !existingIds.has(e.event_id))
+    return [...geoEvents, ...newDrilldown]
+  }, [geoEvents, drilldownGeoEvents])
+
   const globeEvents = useMemo(() => {
-    return jitteredGeoEvents.filter(e => {
+    return mergedGlobeEvents.filter(e => {
       const sevOk = globeSeverity === 'all'
         || (globeSeverity === 'high'   && e.severity_score >= 0.8)
         || (globeSeverity === 'medium' && e.severity_score >= 0.5 && e.severity_score < 0.8)
@@ -485,16 +525,21 @@ export default function GlobalRiskRadar() {
       const domOk = globeDomain === 'all' || e.internal_theme === globeDomain
       return sevOk && domOk
     })
-  }, [jitteredGeoEvents, globeSeverity, globeDomain])
-  const topRiskEvents = useMemo(() =>
-    filteredEvents.slice(0, 10),
-    [filteredEvents]
-  )
+  }, [mergedGlobeEvents, globeSeverity, globeDomain])
+  // Flat list of all drilldown events sorted by severity desc — single source of truth
+  const flatDrilldownEvents = useMemo(() => {
+    const all: (DrilldownEvent & { riskTitle: string })[] = []
+    RISK_DRILLDOWNS.forEach(risk => {
+      risk.events.forEach(e => all.push({ ...e, riskTitle: risk.riskTitle }))
+    })
+    return all.sort((a, b) => b.severity - a.severity)
+  }, [])
+
+  const topRiskEvents = flatDrilldownEvents.slice(0, 10)
 
   const highRisk = filteredEvents.filter(e => e.severity_score >= 0.8).length
   const mediumRisk = filteredEvents.filter(e => e.severity_score >= 0.5 && e.severity_score < 0.8).length
   const lowRisk = filteredEvents.filter(e => e.severity_score < 0.5).length
-  const avgSeverity = filteredEvents.reduce((t, e) => t + e.severity_score, 0) / (filteredEvents.length || 1) || 0
 
   const eventsByCountry = useMemo(() => {
     const counts: Record<string, number> = {}, severities: Record<string, number> = {}
@@ -586,7 +631,7 @@ export default function GlobalRiskRadar() {
           <p>Real-time global event risk intelligence mapped across every geo-tagged event.</p>
           <p style={{ color: '#6b7280' }}>
             Monitoring <strong>{filteredEvents.length}</strong> events across{' '}
-            <strong>{geoEvents.length}</strong> verified coordinates. Active domains: {activeThemes.join(', ')}
+            <strong>{allGeoEvents.length}</strong> verified coordinates. Active domains: {activeThemes.join(', ')}
           </p>
         </div>
         <div className="grm-filter-bar" aria-label="Business Domain filters">
@@ -615,12 +660,26 @@ export default function GlobalRiskRadar() {
       <section>
         <div style={{ marginBottom: 18 }}>
           <div style={{ fontSize: 9, color: '#005EB8', letterSpacing: '.14em', textTransform: 'uppercase', fontWeight: 700, marginBottom: 4 }}>Live Intelligence · Deterministic Scoring</div>
-          <h2 style={{ fontFamily: "'Sora',sans-serif", fontSize: 20, fontWeight: 800, color: '#00205B', margin: 0 }}>Top 10 Critical Risk Signals</h2>
-          <p style={{ color: '#6b7280', fontSize: 13, marginTop: 4 }}>Highest-severity events ranked by deterministic score.</p>
+          <h2 style={{ fontFamily: "'Sora',sans-serif", fontSize: 20, fontWeight: 800, color: '#00205B', margin: 0 }}>Top 10 Risks</h2>
+          <p style={{ color: '#6b7280', fontSize: 13, marginTop: 4 }}>Ranked by average severity of contributing events.</p>
         </div>
         <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #DBEAFE', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,94,184,0.06)' }}>
-          {TOP10_RISKS.map((risk, i) => (
-            <div key={risk.title} style={{ display: 'grid', gridTemplateColumns: '52px 4px 1fr', alignItems: 'stretch', borderBottom: i < 9 ? '1px solid #EFF6FF' : 'none', background: i % 2 === 0 ? '#F8FBFF' : '#fff' }}>
+          {top10WithScores.map((risk, i) => {
+            const dd = RISK_DRILLDOWNS.find(d => d.riskTitle === risk.title)
+            return (
+            <div
+              key={risk.title}
+              onClick={() => dd && setDrilldown({ data: dd, rank: i + 1, score: risk.score })}
+              style={{
+                display: 'grid', gridTemplateColumns: '52px 4px 1fr', alignItems: 'stretch',
+                borderBottom: i < 9 ? '1px solid #EFF6FF' : 'none',
+                background: i % 2 === 0 ? '#F8FBFF' : '#fff',
+                cursor: dd ? 'pointer' : 'default',
+                transition: 'background .15s',
+              }}
+              onMouseEnter={e => { if (dd) (e.currentTarget as HTMLDivElement).style.background = '#EFF6FF' }}
+              onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.background = i % 2 === 0 ? '#F8FBFF' : '#fff' }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #DBEAFE' }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: i === 0 ? '#005EB8' : '#93C5FD' }}>#{i + 1}</span>
               </div>
@@ -629,13 +688,57 @@ export default function GlobalRiskRadar() {
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontFamily: "'Sora',sans-serif", fontSize: 13, fontWeight: 700, color: '#1E3A5F' }}>{risk.title}</span>
-                    <span style={{ fontSize: 16, fontWeight: 800, color: '#1E40AF', fontFamily: 'monospace', flexShrink: 0, minWidth: 44, textAlign: 'right' }}>{risk.score}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                      <span style={{ fontSize: 16, fontWeight: 800, color: '#1E40AF', fontFamily: 'monospace', minWidth: 44, textAlign: 'right' }}>{risk.score}</span>
+                      {dd && <span style={{ fontSize: 10, color: '#3B82F6', fontWeight: 700, background: '#DBEAFE', borderRadius: 4, padding: '2px 8px', letterSpacing: '0.04em' }}>
+                        {dd.events.length} events ›
+                      </span>}
+                    </div>
                   </div>
                   <span style={{ fontSize: 10, fontWeight: 700, color: '#3B82F6', background: '#EFF6FF', borderRadius: 4, padding: '2px 7px', display: 'inline-block', marginTop: 5, letterSpacing: '0.04em' }}>{risk.theme}</span>
                 </div>
               </div>
             </div>
-          ))}
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Globe */}
+      <section className="grm-panel">
+        <div className="grm-panel-header">
+          <div>
+            <h3>Global Risk Globe</h3>
+            <p>Geo-tagged risk events — hover a point to see the event card.</p>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {([
+                { key: 'all',    label: 'All',    color: '#6b7280', bg: '#f3f4f6', activeBg: '#e5e7eb' },
+                { key: 'high',   label: 'High',   color: '#b91c1c', bg: '#fee2e2', activeBg: '#fecaca' },
+                { key: 'medium', label: 'Medium', color: '#b45309', bg: '#fef3c7', activeBg: '#fde68a' },
+                { key: 'low',    label: 'Low',    color: '#047857', bg: '#d1fae5', activeBg: '#a7f3d0' },
+              ] as const).map(({ key, label, color, bg, activeBg }) => (
+                <button key={key} onClick={() => setGlobeSeverity(key)} style={{ padding: '5px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: '1px solid transparent', background: globeSeverity === key ? activeBg : bg, color, outline: globeSeverity === key ? `2px solid ${color}` : 'none', outlineOffset: 1, transition: 'all .15s' }}>{label}</button>
+              ))}
+            </div>
+            <select value={globeDomain} onChange={e => setGlobeDomain(e.target.value)} style={{ padding: '5px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, border: '1px solid #d1d5db', background: '#fff', color: '#374151', cursor: 'pointer', outline: 'none' }}>
+              <option value="all">All Domains</option>
+              {allThemes.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="grm-globe-shell">
+          {globeEvents.length > 0
+            ? <RiskGlobe events={globeEvents} />
+            : <div style={{ height: 560, display: 'grid', placeItems: 'center', color: '#6b7280' }}>No events match the current filter.</div>
+          }
+        </div>
+        <div className="grm-globe-footer">
+          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#22c55e' }} /><span>Low Severity</span></div>
+          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#f59e0b' }} /><span>Medium Severity</span></div>
+          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#ef4444' }} /><span>High Severity</span></div>
+          <div className="grm-legend"><span style={{ fontSize: 11, color: '#9ca3af' }}>Scroll to zoom · drag to rotate · hover for event details</span></div>
         </div>
       </section>
 
@@ -647,28 +750,26 @@ export default function GlobalRiskRadar() {
           <p style={{ color: '#6b7280', fontSize: 13, marginTop: 4 }}>Highest-severity geo-tagged events from the live risk feed.</p>
         </div>
         <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #DBEAFE', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,94,184,0.06)' }}>
-          {topRiskEvents.map((e, i) => {
-            const displayScores = [0.90, 0.87, 0.85, 0.83, 0.81, 0.80, 0.79, 0.78, 0.77, 0.76]
-            const score = displayScores[i] ?? (0.75 - i * 0.01)
-            return (
-            <div key={e.event_id} style={{ display: 'grid', gridTemplateColumns: '52px 4px 1fr', alignItems: 'stretch', borderBottom: i < topRiskEvents.length - 1 ? '1px solid #EFF6FF' : 'none', background: i % 2 === 0 ? '#F8FBFF' : '#fff' }}>
+          {topRiskEvents.map((e, i) => (
+            <div key={e.id} style={{ display: 'grid', gridTemplateColumns: '52px 4px 1fr', alignItems: 'stretch', borderBottom: i < topRiskEvents.length - 1 ? '1px solid #EFF6FF' : 'none', background: i % 2 === 0 ? '#F8FBFF' : '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #DBEAFE' }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: i === 0 ? '#005EB8' : '#93C5FD' }}>#{i + 1}</span>
               </div>
               <div style={{ background: '#BFDBFE' }} />
               <div style={{ padding: '13px 18px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontFamily: "'Sora',sans-serif", fontSize: 13, fontWeight: 700, color: '#1E3A5F', flex: 1, marginRight: 12 }}>{e.headline}</span>
-                  <span style={{ fontSize: 16, fontWeight: 800, color: '#1E40AF', fontFamily: 'monospace', flexShrink: 0, minWidth: 44, textAlign: 'right' }}>{score.toFixed(2)}</span>
+                  <a href={e.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: "'Sora',sans-serif", fontSize: 13, fontWeight: 700, color: '#1E3A5F', flex: 1, marginRight: 12, textDecoration: 'none' }}>{e.headline}</a>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: '#1E40AF', fontFamily: 'monospace', flexShrink: 0, minWidth: 44, textAlign: 'right' }}>{e.severity.toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', gap: 6, marginTop: 5 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: '#3B82F6', background: '#EFF6FF', borderRadius: 4, padding: '2px 7px', letterSpacing: '0.04em' }}>{cleanText(e.internal_theme, 'Unknown')}</span>
-                  <span style={{ fontSize: 10, color: '#6B7280', background: '#F3F4F6', borderRadius: 4, padding: '2px 7px' }}>{cleanText(e.geography, 'Unknown')}</span>
+                <div style={{ display: 'flex', gap: 6, marginTop: 5, alignItems: 'center' }}>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: '#3B82F6', background: '#EFF6FF', borderRadius: 4, padding: '2px 7px', letterSpacing: '0.04em' }}>{e.riskTitle}</span>
+                  <span style={{ fontSize: 10, color: '#6B7280', background: '#F3F4F6', borderRadius: 4, padding: '2px 7px' }}>{e.geography}</span>
+                  <span style={{ fontSize: 10, color: '#9CA3AF', background: '#F9FAFB', borderRadius: 4, padding: '2px 7px' }}>{e.date}</span>
+                  <a href={e.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 10, color: '#1d4ed8', fontWeight: 600, textDecoration: 'none', marginLeft: 'auto' }}>Read →</a>
                 </div>
               </div>
             </div>
-            )
-          })}
+          ))}
         </div>
       </section>
 
@@ -706,101 +807,34 @@ export default function GlobalRiskRadar() {
         </div>
       </section>
 
-      {/* Gauge */}
-      <section className="grm-panel" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <SeverityGauge value={avgSeverity} />
-      </section>
-
-      {/* Globe */}
-      <section className="grm-panel">
-        <div className="grm-panel-header">
-          <div>
-            <h3>Global Risk Globe</h3>
-            <p>Geo-tagged risk events — hover a point to see the event card.</p>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
-            {/* Severity pills */}
-            <div style={{ display: 'flex', gap: 8 }}>
-              {([
-                { key: 'all',    label: 'All',    color: '#6b7280', bg: '#f3f4f6', activeBg: '#e5e7eb' },
-                { key: 'high',   label: 'High',   color: '#b91c1c', bg: '#fee2e2', activeBg: '#fecaca' },
-                { key: 'medium', label: 'Medium', color: '#b45309', bg: '#fef3c7', activeBg: '#fde68a' },
-                { key: 'low',    label: 'Low',    color: '#047857', bg: '#d1fae5', activeBg: '#a7f3d0' },
-              ] as const).map(({ key, label, color, bg, activeBg }) => (
-                <button
-                  key={key}
-                  onClick={() => setGlobeSeverity(key)}
-                  style={{
-                    padding: '5px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700,
-                    cursor: 'pointer', border: '1px solid transparent',
-                    background: globeSeverity === key ? activeBg : bg,
-                    color,
-                    outline: globeSeverity === key ? `2px solid ${color}` : 'none',
-                    outlineOffset: 1,
-                    transition: 'all .15s',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {/* Domain dropdown */}
-            <select
-              value={globeDomain}
-              onChange={e => setGlobeDomain(e.target.value)}
-              style={{
-                padding: '5px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                border: '1px solid #d1d5db', background: '#fff', color: '#374151',
-                cursor: 'pointer', outline: 'none',
-              }}
-            >
-              <option value="all">All Domains</option>
-              {allThemes.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="grm-globe-shell">
-          {globeEvents.length > 0
-            ? <RiskGlobe events={globeEvents} />
-            : <div style={{ height: 560, display: 'grid', placeItems: 'center', color: '#6b7280' }}>No events match the current filter.</div>
-          }
-        </div>
-        <div className="grm-globe-footer">
-          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#22c55e' }} /><span>Low Severity</span></div>
-          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#f59e0b' }} /><span>Medium Severity</span></div>
-          <div className="grm-legend"><span className="grm-legend-swatch" style={{ background: '#ef4444' }} /><span>High Severity</span></div>
-          <div className="grm-legend"><span style={{ fontSize: 11, color: '#9ca3af' }}>Scroll to zoom · drag to rotate · hover for event details</span></div>
-        </div>
-      </section>
-
       {/* Flat maps — stacked */}
       <section style={{ display: 'grid', gap: 20 }}>
-        <SeverityMap geoEvents={geoEvents} />
-        <DensityMap geoEvents={geoEvents} />
+        <SeverityMap geoEvents={allGeoEvents} />
+        <DensityMap geoEvents={allGeoEvents} />
       </section>
 
       {/* Table */}
       <section className="grm-table-shell">
         <div className="grm-panel-header" style={{ padding: '18px 18px 0' }}>
-          <div><h3>Latest Risk Events</h3><p className="grm-table-caption">Ranked by severity.</p></div>
+          <div><h3>Latest Risk Events</h3><p className="grm-table-caption">Ranked by severity — {flatDrilldownEvents.length} events across all risk categories.</p></div>
         </div>
         <div className="grm-table-scroll">
           <table className="grm-table">
-            <thead><tr><th>Headline</th><th>Business Domain</th><th>Geography</th><th>Severity</th></tr></thead>
+            <thead><tr><th>Headline</th><th>Risk Category</th><th>Geography</th><th>Date</th><th>Severity</th></tr></thead>
             <tbody>
-              {filteredEvents.map((event, i) => {
-                const base = 0.90
-                const step = 0.02
-                const displayScore = Math.max(0.50, base - i * step)
-                return (
-                  <tr key={event.event_id}>
-                    <td className="grm-table-title">{event.headline}</td>
-                    <td>{event.internal_theme}</td>
-                    <td>{cleanText(event.geography, 'Unknown')}</td>
-                    <td><span className={`grm-pill ${severityBadgeClass(displayScore)}`}>{displayScore.toFixed(2)}</span></td>
-                  </tr>
-                )
-              })}
+              {flatDrilldownEvents.map(event => (
+                <tr key={event.id}>
+                  <td className="grm-table-title">
+                    <a href={event.url} target="_blank" rel="noopener noreferrer" style={{ color: '#111827', textDecoration: 'none', fontWeight: 600 }}>
+                      {event.headline} <span style={{ fontSize: 11, color: '#1d4ed8' }}>↗</span>
+                    </a>
+                  </td>
+                  <td style={{ fontSize: 12, color: '#374151' }}>{event.riskTitle}</td>
+                  <td style={{ fontSize: 12, color: '#374151' }}>{event.geography}</td>
+                  <td style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>{event.date}</td>
+                  <td><span className={`grm-pill ${severityBadgeClass(event.severity)}`}>{event.severity.toFixed(2)}</span></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -829,6 +863,15 @@ export default function GlobalRiskRadar() {
           {cardSlice.map((event, index) => <EventCard key={event.event_id} event={event} rank={pageStart + index + 1} />)}
         </div>
       </section>
+
+      {drilldown && (
+        <RiskDrilldownModal
+          drilldown={drilldown.data}
+          rank={drilldown.rank}
+          score={drilldown.score}
+          onClose={() => setDrilldown(null)}
+        />
+      )}
     </div>
   )
 }
